@@ -36,7 +36,6 @@ const Site = (() => {
       return `${s.notice ? `<div class="notice"><div class="wrap">${esc(s.notice)}</div></div>` : ''}
 <section class="cover"><img src="${esc(own ? s.hero : h.src)}" alt="${own ? '' : h.cap}" fetchpriority="high"><div class="wrap"><h1>${esc(s.title)}</h1><p>${esc(s.tagline)}</p>${next ? `<a class="btn gold" href="#lesson-${esc(next.id)}">${began ? 'เรียนต่อบทที่ ' + next.order : 'เริ่มเรียนบทแรก'}</a>` : ''}</div>${own ? '' : `<small>${h.cap}. ${Photos.credit(h)}</small>`}</section>
 <section class="band"><div class="wrap"><div class="head"><h2>เลือกสถานการณ์ที่ต้องใช้</h2><p>${words().length} คำและวลี ${ls.reduce((n, l) => n + l.dialogs.length, 0)} บทสนทนา</p></div>${sits(ls)}</div></section>
-<section class="band land"><div class="wrap"><div class="head"><h2>ชายแดนใต้ ถิ่นของภาษา</h2></div><ul class="shots">${Photos.places.map(p => `<li><figure><img src="${p.src}" alt="${p.cap}" loading="lazy"><figcaption><strong>${p.cap}</strong>${Photos.credit(p)}</figcaption></figure></li>`).join('')}</ul></div></section>
 ${C('schedule').items.length ? `<section class="band"><div class="wrap narrow"><div class="head"><h2>กำหนดการอบรม</h2></div>${sched()}</div></section>` : ''}`;
     },
     lessons() { return V.home(); },

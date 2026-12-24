@@ -130,3 +130,15 @@ body.gated{overflow:hidden}#gate{position:fixed;inset:0;z-index:60;overflow-y:au
 .gcred{font-size:.7rem;color:var(--soft);text-align:center;margin-top:10px}.gcred a{color:inherit}
 .report{background:none;border:0;padding:6px 0;min-height:32px;color:var(--soft);font:inherit;font-size:.8rem;text-decoration:underline;cursor:pointer}
 .foot p a+a{margin-left:16px}
+/* ท้ายเว็บอยู่ล่างสุดเสมอ และลดที่ว่าง */
+#site:not([hidden]){display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+#view{flex:1 0 auto}
+.band{padding-block:32px}
+/* จอกว้าง: เมนูเป็นแถบแนวตั้งชิดขวา */
+@media(min-width:901px){
+#view,.foot,#net{padding-right:calc(108px + env(safe-area-inset-right))}
+.top .wrap>.brand{margin-right:auto}
+.main{position:fixed;right:calc(10px + env(safe-area-inset-right));top:50%;transform:translateY(-50%);z-index:30;flex-direction:column;width:92px;padding:6px;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 8px 28px #00000026}
+.main a{flex-direction:column;justify-content:center;gap:4px;min-height:72px;padding:8px 2px;border-radius:14px;font-size:.78rem;line-height:1.35;text-align:center;white-space:normal}
+.main svg{display:block}
+}
