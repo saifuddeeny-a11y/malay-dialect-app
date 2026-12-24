@@ -10,8 +10,9 @@
 <div id="site" hidden>
 <header class="top"><div class="wrap">
   <a class="brand" href="#home"><img src="icons/icon3d-192.png" alt="" width="48" height="48"><span>มลายูถิ่น</span></a>
-  <nav class="main" aria-label="เมนูหลัก"><a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>หน้าแรก</a><a href="#lessons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-2-6-2-9-1.500V19c3-.5 6-.5 9 1.500 3-2 6-2 9-1.500V4.500C18 4 15 4 12 6zM12 6v14.500"/></svg>บทเรียน</a><a href="#quick" class="hot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>ใช้ด่วน</a><a href="#practice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v11H11l-5 4.500V15H4z"/><path d="M8 9.500h8"/></svg>ฝึก</a><a href="#test"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6z"/><path d="m9 12 2 2 4-4.500"/></svg>ทดสอบ</a><a href="#activities"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>กิจกรรม</a><a href="#library" class="only-wide">คลังสื่อ</a><a href="#chat" class="botlink chatlink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v11H11l-5 4.500V15H4z"/><path d="M8 8h8M8 11h5"/></svg><span>ถามเมยายู</span></a></nav>
+  <nav class="main" aria-label="เมนูหลัก"><a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-2-6-2-9-1.500V19c3-.5 6-.5 9 1.500 3-2 6-2 9-1.500V4.500C18 4 15 4 12 6zM12 6v14.500"/></svg>บทเรียน</a><a href="#quick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>ใช้ด่วน</a><a href="#practice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6z"/><path d="m9 12 2 2 4-4.500"/></svg>ฝึกและสอบ</a><a href="#activities"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>กิจกรรมและสื่อ</a></nav>
   <a class="icon-btn" href="#dictionary" aria-label="ค้นคำศัพท์" title="ค้นคำศัพท์"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></a>
+  <a class="icon-btn botlink" href="#chat" aria-label="ถามผู้ช่วย" title="ถามผู้ช่วย" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v11H11l-5 4.500V15H4z"/><path d="M8 8h8M8 11h5"/></svg><span class="sr">ถามเมยายู</span></a>
   <a class="icon-btn" href="#me" aria-label="ข้อมูลของฉัน" title="ข้อมูลของฉัน"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg></a>
   <button class="icon-btn txt" data-act="big" aria-label="ขยายหรือลดขนาดตัวอักษร" title="ขนาดตัวอักษร">ก+</button>
   <button class="btn small gold" id="install" hidden>ติดตั้งแอป</button>
@@ -19,8 +20,7 @@
 <div id="net" class="net" role="status" hidden>ออฟไลน์อยู่ เรียนและฝึกต่อได้ ผลสอบจะส่งเมื่อกลับมาออนไลน์</div>
 <main id="view" tabindex="-1"></main>
 <div class="kolae" aria-hidden="true"></div>
-<footer class="foot"><div class="wrap"><div id="partners"></div><p id="foot"></p><p><a href="#library">คลังสื่อ</a><a href="#dictionary">ค้นคำศัพท์</a><a href="#activities">กิจกรรม</a><a href="#forms">แบบประเมิน</a><a href="#me">ข้อมูลของฉัน</a><a href="#install-help">วิธีติดตั้งแอป</a></p></div></footer>
-<a href="#chat" id="fab" class="botlink" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v11H11l-5 4.500V15H4z"/><path d="M8 8h8M8 11h5"/></svg><span>ถามเมยายู</span></a>
+<footer class="foot"><div class="wrap"><div id="partners"></div><p id="foot"></p><p><a href="#install-help">วิธีติดตั้งแอป</a></p></div></footer>
 <div id="gate" hidden></div>
 <dialog id="show" class="show" aria-label="ประโยคขนาดใหญ่"></dialog>
 </div>
@@ -31,6 +31,7 @@
 <script src="art.js"></script>
 <script src="chat.js"></script>
 <script src="report.js"></script>
+<script src="photos.js"></script>
 <script src="member.js"></script>
 <script src="site.js"></script>
 <script>Core.boot({ site: Site })</script>

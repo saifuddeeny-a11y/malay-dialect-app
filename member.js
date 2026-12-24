@@ -1,4 +1,6 @@
 // สมาชิกผู้เรียน: ลงทะเบียนก่อนใช้งาน บันทึกประวัติ กิจกรรม แบบประเมิน และรายงานของฉัน
+const SubTabs = (cur, list) => `<nav class="sub" aria-label="เมนูย่อย">${list.map(([h, n]) => `<a href="#${h}"${h === cur ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>`;
+const ACT_TABS = [['activities', 'กิจกรรม'], ['library', 'สื่อและเอกสาร'], ['forms', 'แบบประเมิน']];
 const Member = (() => {
   const on = () => Store.mode === 'gas';
   const get = () => LS.get('member', null);
@@ -50,7 +52,7 @@ const Member = (() => {
     if (!show) { el.innerHTML = ''; return; }
     if (el.contains(document.activeElement) && document.activeElement.matches('input,select')) return;
     const units = Core.site().units || [];
-    el.innerHTML = `<div class="card-g">${installBox()}${partners('top-p')}<img class="gate-ico" src="icons/icon3d-192.png" alt="" width="96" height="96"><h1>${esc(Core.site().title)}</h1>
+    el.innerHTML = `<div class="card-g">${installBox()}${partners('top-p')}<img class="gate-ico" src="icons/icon3d-192.png" alt="" width="84" height="84"><h1>${esc(Core.site().title)}</h1>
 <div class="seg" role="group" aria-label="ลงทะเบียนหรือเข้าสู่ระบบ"><button type="button" data-act="mtab" data-i="1" aria-pressed="${tabReg}">ลงทะเบียนใหม่</button><button type="button" data-act="mtab" data-i="" aria-pressed="${!tabReg}">เข้าสู่ระบบ</button></div>
 <form id="${tabReg ? 'mreg' : 'mlog'}">${tabReg ? `<label class="field"><span>ชื่อ–สกุล (พร้อมยศหรือคำนำหน้า)</span><input id="mname" required maxlength="80" autocomplete="name"></label>
 <label class="field"><span>หน่วยงาน</span><select id="munit" required><option value="">เลือกหน่วยงาน</option>${units.map(u => `<option>${esc(u)}</option>`).join('')}</select></label>
@@ -74,11 +76,11 @@ ${tabReg ? '<label class="switch consent"><input type="checkbox" id="mok" requir
   const pages = {
     activities() {
       const a = items('activities').filter(x => x.title);
-      return `<div class="wrap band"><div class="head"><h1>กิจกรรม</h1><a class="btn small line" href="#forms">แบบประเมิน</a></div>${a.length ? `<ul class="acti">${a.map(x => `<li><h3>${esc(x.title)}</h3>${x.date ? `<p class="meta">${esc(x.date)}</p>` : ''}${x.detail ? `<p class="pre">${esc(x.detail)}</p>` : ''}${(x.files || []).map(f => isVideo(f.url) && safeUrl(f.url) ? `<video controls preload="metadata" src="${esc(f.url)}"></video>` : fileLink(f)).join('')}<div class="acts">${safeUrl(x.link) ? `<a class="btn small line" href="${esc(x.link)}" target="_blank" rel="noopener">เปิดลิงก์</a>` : ''}${items('forms').some(f => f.id === x.form && f.open) ? `<a class="btn small violet" href="#form-${esc(x.form)}">ทำแบบประเมิน</a>` : ''}${x.signup !== false && get() ? (joined(x.id) ? '<span class="tag-ok">ลงชื่อแล้ว</span>' : `<button class="btn small" data-act="join" data-id="${esc(x.id)}">ลงชื่อเข้าร่วม</button>`) : ''}</div></li>`).join('')}</ul>` : '<p class="empty">ยังไม่มีกิจกรรม เมื่อผู้ดูแลเพิ่มกิจกรรมจะแสดงที่นี่</p>'}</div>`;
+      return `<div class="wrap band">${SubTabs('activities', ACT_TABS)}<div class="head"><h1>กิจกรรม</h1></div>${a.length ? `<ul class="acti">${a.map(x => `<li><h3>${esc(x.title)}</h3>${x.date ? `<p class="meta">${esc(x.date)}</p>` : ''}${x.detail ? `<p class="pre">${esc(x.detail)}</p>` : ''}${(x.files || []).map(f => isVideo(f.url) && safeUrl(f.url) ? `<video controls preload="metadata" src="${esc(f.url)}"></video>` : fileLink(f)).join('')}<div class="acts">${safeUrl(x.link) ? `<a class="btn small line" href="${esc(x.link)}" target="_blank" rel="noopener">เปิดลิงก์</a>` : ''}${items('forms').some(f => f.id === x.form && f.open) ? `<a class="btn small violet" href="#form-${esc(x.form)}">ทำแบบประเมิน</a>` : ''}${x.signup !== false && get() ? (joined(x.id) ? '<span class="tag-ok">ลงชื่อแล้ว</span>' : `<button class="btn small" data-act="join" data-id="${esc(x.id)}">ลงชื่อเข้าร่วม</button>`) : ''}</div></li>`).join('')}</ul>` : '<p class="empty">ยังไม่มีกิจกรรม เมื่อผู้ดูแลเพิ่มกิจกรรมจะแสดงที่นี่</p>'}</div>`;
     },
     forms() {
       loadMine(); const f = items('forms').filter(x => x.open);
-      return `<div class="wrap band"><div class="head"><h1>แบบประเมิน</h1></div>${f.length ? `<ul class="acti">${f.map(x => `<li><h3>${esc(x.title)}</h3><p class="meta">${esc(x.kind || '')} ${x.questions.length} ข้อ</p><div class="acts"><a class="btn small" href="#form-${esc(x.id)}">${answered(x.id) ? 'แก้คำตอบ' : 'เริ่มทำ'}</a>${answered(x.id) ? '<span class="tag-ok">ส่งแล้ว</span>' : ''}</div></li>`).join('')}</ul>` : '<p class="empty">ยังไม่มีแบบประเมินที่เปิดอยู่</p>'}</div>`;
+      return `<div class="wrap band">${SubTabs('forms', ACT_TABS)}<div class="head"><h1>แบบประเมิน</h1></div>${f.length ? `<ul class="acti">${f.map(x => `<li><h3>${esc(x.title)}</h3><p class="meta">${esc(x.kind || '')} ${x.questions.length} ข้อ</p><div class="acts"><a class="btn small" href="#form-${esc(x.id)}">${answered(x.id) ? 'แก้คำตอบ' : 'เริ่มทำ'}</a>${answered(x.id) ? '<span class="tag-ok">ส่งแล้ว</span>' : ''}</div></li>`).join('')}</ul>` : '<p class="empty">ยังไม่มีแบบประเมินที่เปิดอยู่</p>'}</div>`;
     },
     form(id) {
       const f = items('forms').find(x => x.id === id && x.open); if (!f) return '<div class="wrap empty"><h1>แบบประเมินนี้ปิดอยู่</h1><p><a href="#forms">ดูแบบประเมินอื่น</a></p></div>';
