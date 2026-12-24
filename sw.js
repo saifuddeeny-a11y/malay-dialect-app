@@ -1,5 +1,5 @@
 // ทำให้แอปเปิดได้แบบออฟไลน์  *** ทุกครั้งที่แก้ไฟล์ในโฟลเดอร์นี้ ให้เปลี่ยนเลข V ***
-const V = 'v8', SHELL = 'mly-' + V, RUN = 'mly-run';
+const V = 'v9', SHELL = 'mly-' + V, RUN = 'mly-run';
 const FILES = ['./', 'index.html', 'base.css', 'site.css', 'art.js', 'site.js', 'chat.js', 'report.js', 'member.js', 'core.js', 'store.js', 'config.js', 'content.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/mitr-latin-500-normal.woff2', 'fonts/mitr-latin-600-normal.woff2', 'fonts/mitr-thai-500-normal.woff2', 'fonts/mitr-thai-600-normal.woff2', 'fonts/noto-sans-thai-looped-latin-400-normal.woff2', 'fonts/noto-sans-thai-looped-latin-600-normal.woff2', 'fonts/noto-sans-thai-looped-thai-400-normal.woff2', 'fonts/noto-sans-thai-looped-thai-600-normal.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));

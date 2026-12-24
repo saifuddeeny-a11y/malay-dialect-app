@@ -33,13 +33,24 @@ const Member = (() => {
     const s = Core.site(), one = (url, name) => url && safeUrl(url) ? `<img src="${esc(url)}" alt="${esc(name)}">` : `<b>${esc(name)}</b>`;
     return `<div class="partners ${cls}"><span>ร่วมพัฒนาโดย</span>${one(s.logo1, 'มรย.')}${one(s.logo2, 'ตชด.')}</div>`;
   };
+  // คำแนะนำติดตั้งบน iPhone/iPad ปรับตามเบราว์เซอร์ที่เปิดอยู่
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const inApp = /\bLine\/|FBAN|FBAV|FB_IAB|Instagram|Messenger|TikTok|musical_ly/i.test(navigator.userAgent);
+  let helpOpen = false;
+  function installBox() {
+    if (!ios || standalone()) return '';
+    const copy = '<button type="button" class="btn small line" data-act="copylink">คัดลอกลิงก์เว็บ</button>';
+    if (inApp) return `<div class="ioshelp warnbox"><p><strong>ตอนนี้เปิดอยู่ในแอปอื่น (เช่น LINE หรือ Facebook) จึงติดตั้งไม่ได้</strong></p><p>คัดลอกลิงก์ แล้วเปิดแอป Safari วางลิงก์ในช่องที่อยู่</p>${copy}</div>`;
+    return `<details class="ioshelp" ${helpOpen ? 'open' : ''}><summary data-act="ioshelp">ติดตั้งเป็นแอปบน iPhone / iPad</summary><ol><li>เปิดเว็บนี้ด้วย <b>Safari</b></li><li>แตะปุ่ม <b>⋯</b> ข้างช่องที่อยู่เว็บ แล้วเลือก <b>แชร์ (Share)</b><br><small>iPhone รุ่นระบบเก่า มีปุ่มแชร์ <b>สี่เหลี่ยมลูกศรชี้ขึ้น</b> อยู่แถบล่างเลย</small></li><li><b>เลื่อนรายการลง</b> แล้วแตะ <b>เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)</b><br><small>ถ้าไม่เห็น ให้แตะ <b>ดูเพิ่มเติม</b> หรือเลื่อนไปล่างสุดแตะ <b>แก้ไขการทำงาน (Edit Actions)</b> แล้วเพิ่มรายการนี้</small></li><li>ถ้ามีสวิตช์ <b>เปิดเป็นเว็บแอป</b> ให้เปิดไว้ แล้วแตะ <b>เพิ่ม (Add)</b></li><li>ปิด Safari แล้วเปิดจากไอคอน <b>มลายูถิ่น</b> บนหน้าจอ</li></ol>${copy}</details>`;
+  }
   const required = () => on() && !get() && Core.site().requireLogin !== false;
   function gate() {
     const el = $('#gate'); if (!el) return; const show = required(); el.hidden = !show; document.body.classList.toggle('gated', show);
     if (!show) { el.innerHTML = ''; return; }
     if (el.contains(document.activeElement) && document.activeElement.matches('input,select')) return;
     const units = Core.site().units || [];
-    el.innerHTML = `<div class="card-g">${partners('top-p')}<h1>${esc(Core.site().title)}</h1>
+    el.innerHTML = `<div class="card-g">${installBox()}${partners('top-p')}<h1>${esc(Core.site().title)}</h1>
 <div class="seg" role="group" aria-label="ลงทะเบียนหรือเข้าสู่ระบบ"><button type="button" data-act="mtab" data-i="1" aria-pressed="${tabReg}">ลงทะเบียนใหม่</button><button type="button" data-act="mtab" data-i="" aria-pressed="${!tabReg}">เข้าสู่ระบบ</button></div>
 <form id="${tabReg ? 'mreg' : 'mlog'}">${tabReg ? `<label class="field"><span>ชื่อ–สกุล (พร้อมยศหรือคำนำหน้า)</span><input id="mname" required maxlength="80" autocomplete="name"></label>
 <label class="field"><span>หน่วยงาน</span><select id="munit" required><option value="">เลือกหน่วยงาน</option>${units.map(u => `<option>${esc(u)}</option>`).join('')}</select></label>
@@ -84,6 +95,8 @@ ${tabReg ? '<label class="switch consent"><input type="checkbox" id="mok" requir
   };
 
   const acts = {
+    ioshelp() { helpOpen = !helpOpen; },
+    copylink() { const u = location.origin + '/'; (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => Core.toast('คัดลอกลิงก์แล้ว'), () => prompt('คัดลอกลิงก์นี้', u)); },
     mtab(d) { tabReg = !!d.i; document.activeElement?.blur(); gate(); },
     mout() { if (confirm('ออกจากระบบสมาชิกบนเครื่องนี้หรือไม่')) { const m = get(); flush().finally(() => { Store.api('memberLogout', { member: m.token }).catch(() => {}); drop(); location.hash = '#home'; }); } },
     mretry() { mine = null; merr = ''; redraw(); },
@@ -108,5 +121,5 @@ ${tabReg ? '<label class="switch consent"><input type="checkbox" id="mok" requir
   });
   addEventListener('online', flush);
   addEventListener('pagehide', flush);
-  return { get, log, view, visit, gate, partners, pages, acts, isVideo, fileLink, onDraw: f => redraw = f };
+  return { installBox, get, log, view, visit, gate, partners, pages, acts, isVideo, fileLink, onDraw: f => redraw = f };
 })();
