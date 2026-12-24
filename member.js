@@ -50,7 +50,7 @@ const Member = (() => {
     if (!show) { el.innerHTML = ''; return; }
     if (el.contains(document.activeElement) && document.activeElement.matches('input,select')) return;
     const units = Core.site().units || [];
-    el.innerHTML = `<div class="card-g">${installBox()}${partners('top-p')}<h1>${esc(Core.site().title)}</h1>
+    el.innerHTML = `<div class="card-g">${installBox()}${partners('top-p')}<img class="gate-ico" src="icons/icon3d-192.png" alt="" width="96" height="96"><h1>${esc(Core.site().title)}</h1>
 <div class="seg" role="group" aria-label="ลงทะเบียนหรือเข้าสู่ระบบ"><button type="button" data-act="mtab" data-i="1" aria-pressed="${tabReg}">ลงทะเบียนใหม่</button><button type="button" data-act="mtab" data-i="" aria-pressed="${!tabReg}">เข้าสู่ระบบ</button></div>
 <form id="${tabReg ? 'mreg' : 'mlog'}">${tabReg ? `<label class="field"><span>ชื่อ–สกุล (พร้อมยศหรือคำนำหน้า)</span><input id="mname" required maxlength="80" autocomplete="name"></label>
 <label class="field"><span>หน่วยงาน</span><select id="munit" required><option value="">เลือกหน่วยงาน</option>${units.map(u => `<option>${esc(u)}</option>`).join('')}</select></label>
