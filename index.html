@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<title>ภาษามลายูถิ่นเพื่อการสื่อสาร</title>
+<meta name="description" content="ฝึกฟัง พูด และใช้ภาษามลายูถิ่นปาตานีในสถานการณ์จริง">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/mitr-thai-500-normal.woff2"><link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/mitr-thai-600-normal.woff2"><link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/noto-sans-thai-looped-thai-400-normal.woff2">
+<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#d3222f"><meta name="apple-mobile-web-app-title" content="มลายูถิ่น"><link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="site.css" id="css-site"></head><body>
+<div id="site" hidden>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#home"><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M2 4c2 10 8 14 15 14h15c8 0 12-6 14-16 1 14-4 25-14 26H15C7 27 2 17 2 4z" fill="#d3222f"/><path d="M2 4c2 10 8 14 15 14h15c8 0 12-6 14-16" fill="none" stroke="#f7b92e" stroke-width="3"/><path d="M9 23h29" stroke="#fff" stroke-width="3" stroke-dasharray="0 6" stroke-linecap="round"/></svg><span>มลายูถิ่น</span></a>
+  <nav class="main" aria-label="เมนูหลัก"><a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>หน้าแรก</a><a href="#lessons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-2-6-2-9-1.500V19c3-.5 6-.5 9 1.500 3-2 6-2 9-1.500V4.500C18 4 15 4 12 6zM12 6v14.500"/></svg>บทเรียน</a><a href="#quick" class="hot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>ใช้ด่วน</a><a href="#practice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v11H11l-5 4.500V15H4z"/><path d="M8 9.500h8"/></svg>ฝึก</a><a href="#test"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6z"/><path d="m9 12 2 2 4-4.500"/></svg>ทดสอบ</a><a href="#library" class="only-wide">คลังสื่อ</a><a href="#chat" class="botlink chatlink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v11H11l-5 4.500V15H4z"/><path d="M8 8h8M8 11h5"/></svg><span>ถามเมยายู</span></a></nav>
+  <a class="icon-btn" href="#dictionary" aria-label="ค้นคำศัพท์" title="ค้นคำศัพท์"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></a>
+  <button class="icon-btn txt" data-act="big" aria-label="ขยายหรือลดขนาดตัวอักษร" title="ขนาดตัวอักษร">ก+</button>
+  <button class="btn small gold" id="install" hidden>ติดตั้งแอป</button>
+</div></header>
+<div id="net" class="net" role="status" hidden>ออฟไลน์อยู่ เรียนและฝึกต่อได้ ผลสอบจะส่งเมื่อกลับมาออนไลน์</div>
+<main id="view" tabindex="-1"></main>
+<div class="kolae" aria-hidden="true"></div>
+<footer class="foot"><div class="wrap"><p id="foot"></p><p><a href="#library">คลังสื่อ</a><a href="#dictionary">ค้นคำศัพท์</a><a href="#install-help">วิธีติดตั้งแอป</a></p></div></footer>
+<a href="#chat" id="fab" class="botlink" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v11H11l-5 4.500V15H4z"/><path d="M8 8h8M8 11h5"/></svg><span>ถามเมยายู</span></a>
+<dialog id="show" class="show" aria-label="ประโยคขนาดใหญ่"></dialog>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script src="core.js"></script>
+<script src="art.js"></script>
+<script src="chat.js"></script>
+<script src="site.js"></script>
+<script>Core.boot({ site: Site })</script>
+</body></html>

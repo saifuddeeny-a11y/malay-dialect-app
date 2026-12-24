@@ -1,0 +1,3 @@
+{"id":"./","name":"ภาษามลายูถิ่นเพื่อการสื่อสาร","short_name":"มลายูถิ่น","description":"ฝึกฟัง พูด และใช้ภาษามลายูถิ่นปาตานีในสถานการณ์จริง","lang":"th","start_url":"./index.html","scope":"./","display":"standalone","background_color":"#8fdce0","theme_color":"#d3222f","categories":["education"],
+"icons":[{"src":"icons/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icons/icon-maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}],
+"shortcuts":[{"name":"ใช้ด่วน","url":"./index.html#quick"},{"name":"แบบทดสอบ","url":"./index.html#test"},{"name":"ค้นคำศัพท์","url":"./index.html#dictionary"}]}
