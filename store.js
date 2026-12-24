@@ -31,6 +31,20 @@ const Store = (() => {
 
   const S = {
     mode, ready: Promise.resolve(),
+    api: (action, body = {}) => call({ action, ...body }),
+    admin: (action, body = {}) => call({ action, token, ...body }),
+    // อัปโหลดไฟล์ตรงไปที่เก็บไฟล์ ด้วยลิงก์ชั่วคราวที่เซิร์ฟเวอร์ออกให้
+    async upload(file, progress) {
+      if (mode !== 'gas') throw new Error('อัปโหลดได้บนเว็บจริงเท่านั้น');
+      const j = await call({ action: 'uploadUrl', token, name: file.name, size: file.size });
+      await new Promise((ok, no) => {
+        const x = new XMLHttpRequest(), fail = () => no(new Error('อัปโหลดไม่สำเร็จ ตรวจชนิดไฟล์และอินเทอร์เน็ตแล้วลองใหม่'));
+        x.open('PUT', j.put); if (file.type) x.setRequestHeader('Content-Type', file.type);
+        x.upload.onprogress = e => e.lengthComputable && progress?.(Math.round(e.loaded / e.total * 100));
+        x.onload = () => x.status < 300 ? ok() : fail(); x.onerror = fail; x.send(file);
+      });
+      return j.url;
+    },
     cached: () => LS.get('content', {}),
     async init(cb) {
       onContent = cb;

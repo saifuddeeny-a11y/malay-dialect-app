@@ -35,6 +35,7 @@ const Site = (() => {
       return `${s.notice ? `<div class="notice"><div class="wrap">${esc(s.notice)}</div></div>` : ''}
 <section class="hero"><div class="wrap"><div><h1>${esc(s.title)}</h1><p>${esc(s.tagline)}</p><div class="acts">${next ? `<a class="btn" href="#lesson-${esc(next.id)}">${began ? 'เรียนต่อบทที่ ' + next.order : 'เริ่มเรียนบทแรก'}</a>` : ''}<a class="btn white" href="#daily">ฝึกสั้น ๆ 8 ข้อ</a></div></div>
 <form id="hf"><label><span class="say">อยากพูดว่าอะไร</span><span class="find"><input id="hq" type="search" placeholder="เช่น โรงพยาบาล" autocomplete="off"><button class="btn">ค้นหา</button></span></label></form></div>${Art.hero}</section>
+<div class="wrap">${Member.partners()}</div>
 <section class="band"><div class="wrap"><div class="head"><h2>เลือกสถานการณ์ที่ต้องใช้</h2><p>${words().length} คำและวลี ${ls.reduce((n, l) => n + l.dialogs.length, 0)} บทสนทนา</p></div>${sits(ls)}</div></section>
 ${qs.length ? `<section class="band gold-b"><div class="wrap"><div class="head"><h2>ใช้ด่วนหน้างาน</h2><p>แตะประโยคเพื่อขยายเต็มจอ</p></div><ul class="tiles">${qs.slice(0, 2).flatMap(x => x.words.slice(0, 4).map(w => tile(w, tone(x.lesson)))).join('')}</ul><p style="margin-top:20px"><a class="btn" href="#quick">ดูประโยคใช้ด่วนทั้งหมด</a></p></div></section>` : ''}
 <section class="band sea-b"><div class="wrap daily"><div><h2 class="h2">ว่างไม่กี่นาทีก็ฝึกได้</h2><p style="margin:8px 0 18px">รอบสั้น 8 ข้อ รวมคำศัพท์ เติมคำ และเรียงประโยค${due().length ? ` วันนี้มี ${due().length} คำที่ควรทบทวน` : ''}</p><div class="acts"><a class="btn gold" href="#daily">เริ่มรอบสั้น</a>${due().length ? '<button class="btn white" data-act="mode" data-id="cards">ทบทวนคำ</button>' : '<a class="btn white" href="#practice">แบบฝึกทั้งหมด</a>'}</div></div><div class="nums"><div><b>${known().length}</b><span>คำที่จำได้แล้ว</span></div><div><b>${streak()}</b><span>วันต่อเนื่อง</span></div><div><b>${Object.keys(P.done).length}</b><span>บทสนทนาที่ฝึกแล้ว</span></div></div></div></section>
@@ -83,7 +84,7 @@ ${run.flip ? `${w.audio ? `<div class="acts" style="justify-content:center;margi
     daily: () => quizView('daily'),
     test() {
       if (run?.kind === 'test') return run.i < run.q.length ? stage(run.i, run.q.length, question(run.q[run.i])) : testResult();
-      const s = site(), best = P.scores.slice(0, 5);
+      const s = site(), best = P.scores.slice(0, 5), me = Member.get(); if (me) P.me = { name: me.name, unit: me.unit };
       return `<div class="wrap band"><div class="head"><h1>แบบทดสอบ</h1><p>${s.quizN} ข้อ ผ่านที่ร้อยละ ${s.pass_}</p></div><div class="grid2"><form id="tf"><label class="field"><span>ชื่อ–สกุล</span><input id="tname" required maxlength="80" autocomplete="name" value="${esc(P.me.name)}"></label>
 <label class="field"><span>หน่วยงาน</span><select id="tunit" required><option value="">เลือกหน่วยงาน</option>${s.units.map(u => `<option ${u === P.me.unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>
 <label class="field"><span>เนื้อหาที่ต้องการสอบ</span><select id="tscope"><option value="all">ทุกบท</option>${lessons().map(l => `<option value="${esc(l.id)}">${esc(l.title)}</option>`).join('')}</select></label>
@@ -93,7 +94,7 @@ ${run.flip ? `${w.audio ? `<div class="acts" style="justify-content:center;margi
     library() {
       const m = C('media').items, v = m.filter(x => x.type === 'video' && safeUrl(x.url)), o = m.filter(x => x.type !== 'video' && safeUrl(x.url)), pl = '<svg class="pl" viewBox="0 0 66 66"><circle cx="33" cy="33" r="31" fill="#d3222f" stroke="#fff" stroke-width="3"/><path d="M27 21v24l19-12z" fill="#fff"/></svg>';
       return `<div class="wrap band"><div class="head"><h1>คลังสื่อ</h1></div><h2 class="h2" style="margin-bottom:12px">หนังสือและเอกสาร</h2><ul class="docs">${o.map(doc).join('')}</ul>
-<h2 class="h2" style="margin:36px 0 14px">วิดีโอสนทนา</h2><div class="media">${v.map((x, i) => { const id = ytId(x.url), pic = Art.scene(i) + pl; return `<div class="m t${i % 5}">${id && Store.mode !== 'claude' ? `<button class="pic" data-act="yt" data-id="${id}" aria-label="เล่น ${esc(x.title)}">${pic}</button>` : `<a class="pic" href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="เปิด ${esc(x.title)}">${pic}</a>`}<div><strong>${esc(x.title)}</strong>${x.note ? `<p class="meta">${esc(x.note)}</p>` : ''}</div></div>`; }).join('') || '<p class="empty">ยังไม่มีวิดีโอ</p>'}</div></div>`;
+<h2 class="h2" style="margin:36px 0 14px">วิดีโอสนทนา</h2><div class="media">${v.map((x, i) => { const id = ytId(x.url), pic = Art.scene(i) + pl; return `<div class="m t${i % 5}">${Member.isVideo(x.url) ? `<video controls preload="metadata" src="${esc(x.url)}"></video>` : id && Store.mode !== 'claude' ? `<button class="pic" data-act="yt" data-id="${id}" aria-label="เล่น ${esc(x.title)}">${pic}</button>` : `<a class="pic" href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="เปิด ${esc(x.title)}">${pic}</a>`}<div><strong>${esc(x.title)}</strong>${x.note ? `<p class="meta">${esc(x.note)}</p>` : ''}</div></div>`; }).join('') || '<p class="empty">ยังไม่มีวิดีโอ</p>'}</div></div>`;
     },
     chat() {
       const g = Bot.cfg(); if (!g.on) return '<div class="wrap empty"><h1>ผู้ช่วยปิดอยู่</h1><p><a href="#dictionary">ค้นคำศัพท์แทน</a></p></div>';
@@ -106,7 +107,7 @@ ${run.flip ? `${w.audio ? `<div class="acts" style="justify-content:center;margi
   };
   const doc = x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${docIcon(x.type)}<div><strong>${esc(x.title)}</strong>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div></a></li>`;
   const stage = (i, n, html) => `<div class="wrap"><div class="stage"><div class="prog"><button class="btn small line" data-act="quit">ออก</button><div class="bar"><i style="width:${n ? i / n * 100 : 0}%"></i></div><span class="meta">${Math.min(i + 1, n)}/${n}</span></div>${html}</div></div>`;
-  const endScreen = (g, n, t, again) => `<div class="wrap"><div class="stage"><div class="score"><h1>${esc(t)}</h1><b>${g}/${n}</b></div><div class="acts" style="justify-content:center"><button class="btn" data-act="mode" data-id="${again}">ฝึกอีกรอบ</button><a class="btn line" href="#practice">เลือกแบบฝึกอื่น</a></div>${run?.log?.length ? `<h3 style="margin-top:30px">ข้อที่ควรทบทวน</h3><ul class="review">${run.log.map(revLi).join('')}</ul>` : ''}</div></div>`;
+  const endScreen = (g, n, t, again) => (run && !run.logged && (run.logged = 1, Member.log('practice', again, { score: g, total: n })), `<div class="wrap"><div class="stage"><div class="score"><h1>${esc(t)}</h1><b>${g}/${n}</b></div><div class="acts" style="justify-content:center"><button class="btn" data-act="mode" data-id="${again}">ฝึกอีกรอบ</button><a class="btn line" href="#practice">เลือกแบบฝึกอื่น</a></div>${run?.log?.length ? `<h3 style="margin-top:30px">ข้อที่ควรทบทวน</h3><ul class="review">${run.log.map(revLi).join('')}</ul>` : ''}</div></div>`);
   const revLi = q => `<li><strong class="say">${esc(q.full || q.key)}</strong><br>${esc(q.why || q.sub || '')}</li>`;
 
   /* ---------- สร้างข้อคำถาม ---------- */
@@ -149,6 +150,7 @@ ${run.flip ? `${w.audio ? `<div class="acts" style="justify-content:center;margi
   }
   async function finishTest() {
     const s = site(), tot = run.q.length, parts = {}; run.q.forEach(q => { const k = q.type === 'order' ? 'เรียงประโยค' : q.type === 'fill' ? 'เติมคำ' : q.bank_ ? 'มารยาทและการใช้' : 'คำศัพท์'; parts[k] ||= [0, 0]; parts[k][1]++; if (q.right) parts[k][0]++; });
+    Member.log('test', run.scope, { score: run.score, total: tot, pct: Math.round(run.score / tot * 100), pass: run.score / tot * 100 >= s.pass_ });
     const r = { id: uidNew(), name: P.me.name, unit: P.me.unit, scope: run.scope, score: run.score, total: tot, pass: run.score / tot * 100 >= s.pass_, parts, at: Date.now(), sec: Math.round((Date.now() - run.t0) / 1000) };
     run.r = r; run.sent = 'กำลังส่งผล…'; P.scores = [r, ...P.scores].slice(0, 30); saveP();
     const x = await Store.submit(r).catch(() => 'device'); run && (run.sent = { sent: 'ส่งผลให้ผู้ดูแลแล้ว', queued: 'ออฟไลน์อยู่ ระบบจะส่งผลให้เองเมื่อกลับมาออนไลน์', device: 'ผลนี้เก็บไว้ในเครื่องนี้' }[x]); if (route()[0] === 'test') draw();
@@ -178,11 +180,12 @@ ${Object.entries(r.parts).map(([k, [a, b]]) => `<div style="margin-bottom:12px">
   }
   /* ---------- เส้นทางและการวาดหน้า ---------- */
   const RUNS = ['cards', 'match', 'order', 'fill', 'listen', 'choose', 'daily'];
-  function route() { const h = location.hash.slice(1) || 'home'; if (h.startsWith('lesson-')) return ['lesson', h.slice(7)]; if (h.startsWith('dialog-')) return ['dialog', h.slice(7)]; if (h === 'install-help') return ['installhelp']; return typeof V[h] === 'function' && !['lesson', 'dialog', 'installhelp'].includes(h) ? [h] : ['nf']; }
+  function route() { const h = location.hash.slice(1) || 'home'; if (h.startsWith('lesson-')) return ['lesson', h.slice(7)]; if (h.startsWith('dialog-')) return ['dialog', h.slice(7)]; if (h === 'install-help') return ['installhelp']; if (h.startsWith('form-')) return ['form', h.slice(5)]; return typeof V[h] === 'function' && !['lesson', 'dialog', 'installhelp', 'form'].includes(h) ? [h] : ['nf']; }
   function draw() {
     const [v, a] = route(), h = v + (a || ''), fresh = h !== last, f = document.activeElement?.closest?.('#view [data-act]')?.dataset; if (fresh && last && RUNS.includes(run?.kind) && run.kind !== v) run = null; if (fresh) $('#show').close();
-    $('#view').innerHTML = v === 'nf' ? nf() : V[v](a); const s = site(); $('#foot').textContent = [s.title, s.org].filter(Boolean).join(' ');
-    const nav = { lesson: 'lessons', dialog: 'lessons' }[v] || (RUNS.includes(v) ? 'practice' : v); $$('.main a').forEach(x => x.getAttribute('href') === '#' + nav ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
+    if (fresh) Member.view(v, a);
+    $('#view').innerHTML = v === 'nf' ? nf() : V[v](a); const s = site(); $('#foot').textContent = [s.title, s.org].filter(Boolean).join(' '); $('#partners').innerHTML = Member.partners(); Member.gate();
+    const nav = { lesson: 'lessons', dialog: 'lessons', forms: 'activities', form: 'activities' }[v] || (RUNS.includes(v) ? 'practice' : v); $$('.main a').forEach(x => x.getAttribute('href') === '#' + nav ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
     if (v === 'dictionary') dict(); if (v === 'chat' && Bot.cfg().on) clog(chat.log.length > 0); const bot = Bot.cfg(); $$('.botlink').forEach(x => { x.hidden = !bot.on || (x.id === 'fab' && (v === 'chat' || !!run && (RUNS.includes(v) || v === 'test'))); x.querySelector('span').textContent = 'ถาม' + bot.name; });
     if (fresh) { if (last) { scrollTo({ top: 0, behavior: 'instant' }); $('#view').focus({ preventScroll: true }); const m = $('#view'); m.classList.remove('enter'); void m.offsetWidth; m.classList.add('enter'); } last = h; }
     else if (f) ($(`#view [data-act="${f.act}"]${f.i ? `[data-i="${f.i}"]` : ''}${f.id ? `[data-id="${f.id}"]` : ''}:not(:disabled)`) || $('#view [data-act="next"], #view [data-act="check"]:not(:disabled), #view .bank button, #view .opts button:not(:disabled)'))?.focus({ preventScroll: true });
@@ -203,7 +206,7 @@ ${Object.entries(r.parts).map(([k, [a, b]]) => `<div style="margin-bottom:12px">
     show(d) { const w = words().find(x => x.id === d.id); if (!w) return; const g = $('#show'); g.className = 'show ' + d.t; g.innerHTML = `<div class="in"><div class="ml">${esc(w.ml)}</div><div class="th">${esc(w.th)}</div><div class="acts">${w.audio ? `<button class="btn gold" data-act="play" data-id="${esc(w.audio)}">${I.play}ฟังเสียง</button>` : ''}<button class="btn white" data-act="hide-show" autofocus>ปิด</button></div></div>`; g.showModal(); }, 'hide-show'() { $('#show').close(); },
     mode(d) { run = null; if (d.id === 'talk') { const p = lessons().filter(l => scope === 'all' || l.id === scope).flatMap(l => l.dialogs), n = p.find(x => !P.done[x.id]) || shuffle(p)[0]; if (!n) return toast('บทนี้ยังไม่มีบทสนทนา'); talk = { id: n.id, role: 'A', open: new Set(), rec: {} }; return go('dialog-' + n.id); } go(d.id); },
     role(d) { talk.role = d.id; talk.open = new Set(); still(); }, reveal(d) { talk.open.add(+d.i); still(); },
-    done(d) { P.done[d.id] = Date.now(); saveP(); toast('บันทึกแล้วว่าฝึกบทนี้จบ'); const l = lessons().find(x => x.dialogs.some(y => y.id === d.id)); pane[l.id] = 'd'; go('lesson-' + l.id); },
+    done(d) { Member.log('practice', 'dialog:' + d.id); P.done[d.id] = Date.now(); saveP(); toast('บันทึกแล้วว่าฝึกบทนี้จบ'); const l = lessons().find(x => x.dialogs.some(y => y.id === d.id)); pane[l.id] = 'd'; go('lesson-' + l.id); },
     rec(d, el) { const i = +d.i; if (Core.recording) return stopRec(); const t = talk; record(b => { t.rec[i] && URL.revokeObjectURL(t.rec[i]); t.rec[i] = URL.createObjectURL(b); if (active && route()[0] === 'dialog') still(); }, () => { el.innerHTML = I.stop; el.setAttribute('aria-label', 'หยุดอัด'); toast('กำลังอัดเสียง แตะอีกครั้งเพื่อหยุด'); }); },
     playrec(d) { player.src = talk.rec[+d.i]; player.play(); },
     flip() { run.flip = !run.flip; draw(); }, card(d) { grade(run.q[run.i].id, !!d.ok); if (d.ok) run.good++; run.i++; run.flip = false; draw(); },
@@ -216,7 +219,7 @@ ${Object.entries(r.parts).map(([k, [a, b]]) => `<div style="margin-bottom:12px">
   };
   let wired = false;
   function wire() {
-    if (wired) return; wired = true; P = { ...blankP(), ...LS.get('progress', {}) };
+    if (wired) return; wired = true; Object.assign(V, Member.pages); Object.assign(A, Member.acts); Member.onDraw(() => active && still()); Member.visit(); P = { ...blankP(), ...LS.get('progress', {}) };
     const on = (t, f) => document.addEventListener(t, e => active && f(e));
     on('click', e => { const el = e.target.closest('[data-act]'); if (el) return A[el.dataset.act]?.(el.dataset, el, e); e.target.closest('.hide-th .words li')?.classList.toggle('show'); });
     on('keydown', e => { if (e.target.id === 'cq' && e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('#cf').requestSubmit(); } });

@@ -29,7 +29,7 @@ async function content() {
   return o;
 }
 async function save(b) {
-  if (!/^(lesson-[\w-]{1,40}|media|quiz|schedule|site|bot)$/.test(b.key) || !b.data || typeof b.data !== 'object') return bad('ข้อมูลไม่ถูกต้อง');
+  if (!/^(lesson-[\w-]{1,40}|media|quiz|schedule|site|bot|activities|forms)$/.test(b.key) || !b.data || typeof b.data !== 'object') return bad('ข้อมูลไม่ถูกต้อง');
   const conflict = bad('มีผู้ดูแลอีกคนแก้ส่วนนี้ไปแล้ว โหลดหน้าใหม่ก่อนแก้ไขอีกครั้ง', 'conflict');
   const old = Number(b.ver || 0), ver = Math.max(Date.now(), old + 1), row = { ver, data: b.data, updated_at: new Date().toISOString() };
   // แก้เฉพาะเมื่อเลขรุ่นตรงกัน กันสองคนบันทึกทับกัน
@@ -146,7 +146,8 @@ async function callAI(sys, turns) {
 }
 
 /* ---------- รับคำสั่ง ---------- */
-const ADMIN = { save, reset, results, deleteResult, putAudio, password, aiStatus };
+const people = require('./_members.js')({ db, eq, hit, peek, bad, env });
+const ADMIN = { save, reset, results, deleteResult, putAudio, password, aiStatus, ...people.admin };
 module.exports = async (req, res) => {
   const send = o => { res.statusCode = 200; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.setHeader('Cache-Control', 'no-store'); res.end(JSON.stringify(o)); };
   try {
@@ -162,6 +163,7 @@ module.exports = async (req, res) => {
     if (typeof b === 'string' || Buffer.isBuffer(b)) b = JSON.parse(String(b));
     if (b.action === 'submit') return send(await submit(b.result));
     if (b.action === 'chat') return send(await chat(b));
+    if (Object.hasOwn(people.open, b.action)) return send(await people.open[b.action](b));
     if (b.action === 'login') return send(await login(b.password));
     if (!await signedIn(b.token)) return send(bad('หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่', 'auth'));
     const f = Object.hasOwn(ADMIN, b.action) && ADMIN[b.action];

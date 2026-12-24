@@ -1,0 +1,112 @@
+// สมาชิกผู้เรียน: ลงทะเบียนก่อนใช้งาน บันทึกประวัติ กิจกรรม แบบประเมิน และรายงานของฉัน
+const Member = (() => {
+  const on = () => Store.mode === 'gas';
+  const get = () => LS.get('member', null);
+  let mine = null, merr = '', tabReg = true, redraw = () => {}, timer, busy = false;
+  const items = k => Core.C(k)?.items || [];
+
+  /* ---------- ส่งประวัติ (เก็บคิวไว้เมื่อออฟไลน์) ---------- */
+  function log(type, ref = '', meta) {
+    if (!on() || !get()) return;
+    const q = LS.get('events', []); q.push({ type, ref, meta, at: Date.now() }); LS.set('events', q.slice(-200));
+    clearTimeout(timer); timer = setTimeout(flush, 2500);
+  }
+  async function flush() {
+    const m = get(), q = LS.get('events', []).slice(0, 50); if (!m || !q.length || busy) return; busy = true;
+    try { await Store.api('log', { member: m.token, events: q }); LS.set('events', LS.get('events', []).slice(q.length)); }
+    catch (e) { if (e.code === 'member') drop(); }
+    busy = false;
+  }
+  const view = (v, a) => { mine = null; merr = ''; if (!['nf', 'me'].includes(v)) log('view', a ? v + ':' + a : v); };
+  // เข้าใช้แต่ละครั้ง (ห่างกันเกิน 30 นาที) นับเป็นหนึ่งการเข้า
+  function visit() { if (get() && Date.now() - LS.get('visit', 0) > 18e5) log('login'); LS.set('visit', Date.now()); }
+
+  /* ---------- เข้าและออกจากระบบ ---------- */
+  function keep(m) {
+    LS.set('member', m); LS.set('visit', Date.now()); LS.set('events', []);
+    const old = LS.get('progress:' + m.id, null); if (old) LS.set('progress', old); else if (LS.get('owner', m.id) !== m.id) LS.set('progress', {});
+    LS.set('owner', m.id); location.hash = '#home'; location.reload();
+  }
+  function drop() { const m = get(); if (m) LS.set('progress:' + m.id, LS.get('progress', {})); LS.set('member', null); gate(); }
+
+  const partners = (cls = '') => {
+    const s = Core.site(), one = (url, name) => url && safeUrl(url) ? `<img src="${esc(url)}" alt="${esc(name)}">` : `<b>${esc(name)}</b>`;
+    return `<div class="partners ${cls}"><span>ร่วมพัฒนาโดย</span>${one(s.logo1, 'มรย.')}${one(s.logo2, 'ตชด.')}</div>`;
+  };
+  const required = () => on() && !get() && Core.site().requireLogin !== false;
+  function gate() {
+    const el = $('#gate'); if (!el) return; const show = required(); el.hidden = !show; document.body.classList.toggle('gated', show);
+    if (!show) { el.innerHTML = ''; return; }
+    if (el.contains(document.activeElement) && document.activeElement.matches('input,select')) return;
+    const units = Core.site().units || [];
+    el.innerHTML = `<div class="card-g">${partners('top-p')}<h1>${esc(Core.site().title)}</h1>
+<div class="seg" role="group" aria-label="ลงทะเบียนหรือเข้าสู่ระบบ"><button type="button" data-act="mtab" data-i="1" aria-pressed="${tabReg}">ลงทะเบียนใหม่</button><button type="button" data-act="mtab" data-i="" aria-pressed="${!tabReg}">เข้าสู่ระบบ</button></div>
+<form id="${tabReg ? 'mreg' : 'mlog'}">${tabReg ? `<label class="field"><span>ชื่อ–สกุล (พร้อมยศหรือคำนำหน้า)</span><input id="mname" required maxlength="80" autocomplete="name"></label>
+<label class="field"><span>หน่วยงาน</span><select id="munit" required><option value="">เลือกหน่วยงาน</option>${units.map(u => `<option>${esc(u)}</option>`).join('')}</select></label>
+<label class="field"><span>ตำแหน่ง หรือชั้นปี (ไม่บังคับ)</span><input id="mkind" maxlength="80"></label>` : ''}
+<label class="field"><span>เบอร์โทรศัพท์</span><input id="mphone" required inputmode="tel" maxlength="15" autocomplete="tel-national"></label>
+<label class="field"><span>${tabReg ? 'ตั้งรหัส PIN ตัวเลข 6 หลัก' : 'รหัส PIN 6 หลัก'}</span><input id="mpin" type="password" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="${tabReg ? 'new-password' : 'current-password'}"></label>
+${tabReg ? '<label class="switch consent"><input type="checkbox" id="mok" required><span>ยินยอมให้เก็บชื่อ หน่วยงาน เบอร์โทร ประวัติการเรียน คะแนน และคำตอบแบบประเมิน เพื่อติดตามผลและพัฒนาหลักสูตร ผู้ดูแลหลักสูตรเป็นผู้เข้าถึง และขอให้ลบข้อมูลได้</span></label>' : '<p class="meta">ลืม PIN ให้แจ้งผู้ดูแลหลักสูตรเพื่อออกรหัสใหม่</p>'}
+<p class="cerr" id="merr" role="alert"></p><button class="btn">${tabReg ? 'ลงทะเบียนและเริ่มเรียน' : 'เข้าสู่ระบบ'}</button></form></div>`;
+  }
+
+  /* ---------- กิจกรรม แบบประเมิน รายงานของฉัน ---------- */
+  const fileLink = f => safeUrl(f.url) ? `<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener" data-act="opened" data-id="${esc(f.name)}">${I.file}<span>${esc(f.name)}</span></a>` : '';
+  const isVideo = u => /\.(mp4|webm|mov)(\?|$)/i.test(u || '');
+  function loadMine() {
+    const m = get(); if (!m || mine || merr) return;
+    mine = 'wait'; flush().then(() => Store.api('me', { member: m.token })).then(r => { mine = r; redraw(); }).catch(e => { mine = null; if (e.code === 'member') return drop(); merr = e.message; redraw(); });
+  }
+  const answered = id => mine?.responses?.find(r => r.form_id === id);
+  const joined = id => mine?.events?.some(e => e.type === 'join' && e.ref === id) || LS.get('joined', []).includes((get()?.id || '') + id);
+  const needLogin = t => `<div class="wrap empty"><h1>${t}</h1><p>ใช้ได้เมื่อเข้าสู่ระบบสมาชิกบนเว็บไซต์จริง</p></div>`;
+  const pages = {
+    activities() {
+      const a = items('activities').filter(x => x.title);
+      return `<div class="wrap band"><div class="head"><h1>กิจกรรม</h1><a class="btn small line" href="#forms">แบบประเมิน</a></div>${a.length ? `<ul class="acti">${a.map(x => `<li><h3>${esc(x.title)}</h3>${x.date ? `<p class="meta">${esc(x.date)}</p>` : ''}${x.detail ? `<p class="pre">${esc(x.detail)}</p>` : ''}${(x.files || []).map(f => isVideo(f.url) && safeUrl(f.url) ? `<video controls preload="metadata" src="${esc(f.url)}"></video>` : fileLink(f)).join('')}<div class="acts">${safeUrl(x.link) ? `<a class="btn small line" href="${esc(x.link)}" target="_blank" rel="noopener">เปิดลิงก์</a>` : ''}${items('forms').some(f => f.id === x.form && f.open) ? `<a class="btn small violet" href="#form-${esc(x.form)}">ทำแบบประเมิน</a>` : ''}${x.signup !== false && get() ? (joined(x.id) ? '<span class="tag-ok">ลงชื่อแล้ว</span>' : `<button class="btn small" data-act="join" data-id="${esc(x.id)}">ลงชื่อเข้าร่วม</button>`) : ''}</div></li>`).join('')}</ul>` : '<p class="empty">ยังไม่มีกิจกรรม เมื่อผู้ดูแลเพิ่มกิจกรรมจะแสดงที่นี่</p>'}</div>`;
+    },
+    forms() {
+      loadMine(); const f = items('forms').filter(x => x.open);
+      return `<div class="wrap band"><div class="head"><h1>แบบประเมิน</h1></div>${f.length ? `<ul class="acti">${f.map(x => `<li><h3>${esc(x.title)}</h3><p class="meta">${esc(x.kind || '')} ${x.questions.length} ข้อ</p><div class="acts"><a class="btn small" href="#form-${esc(x.id)}">${answered(x.id) ? 'แก้คำตอบ' : 'เริ่มทำ'}</a>${answered(x.id) ? '<span class="tag-ok">ส่งแล้ว</span>' : ''}</div></li>`).join('')}</ul>` : '<p class="empty">ยังไม่มีแบบประเมินที่เปิดอยู่</p>'}</div>`;
+    },
+    form(id) {
+      const f = items('forms').find(x => x.id === id && x.open); if (!f) return '<div class="wrap empty"><h1>แบบประเมินนี้ปิดอยู่</h1><p><a href="#forms">ดูแบบประเมินอื่น</a></p></div>';
+      if (!get()) return needLogin(esc(f.title));
+      loadMine(); const prev = answered(id)?.answers || {};
+      return `<div class="wrap band narrow"><a class="crumb" href="#forms">กลับไปแบบประเมิน</a><h1>${esc(f.title)}</h1>${f.intro ? `<p class="meta">${esc(f.intro)}</p>` : ''}<form id="mform" data-id="${esc(id)}">${f.questions.map((q, i) => `<fieldset><legend>${i + 1}. ${esc(q.q)}</legend>${q.type === 'rate' ? `<div class="rate">${[5, 4, 3, 2, 1].map(n => `<label><input type="radio" name="${esc(q.id)}" value="${n}" required ${prev[q.id] === n ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>` : q.type === 'choice' ? q.options.map(o => `<label class="switch"><input type="radio" name="${esc(q.id)}" value="${esc(o)}" required ${prev[q.id] === o ? 'checked' : ''}>${esc(o)}</label>`).join('') : `<textarea name="${esc(q.id)}" maxlength="1000" aria-label="${esc(q.q)}">${esc(prev[q.id] || '')}</textarea>`}</fieldset>`).join('')}<button class="btn">ส่งแบบประเมิน</button></form></div>`;
+    },
+    me() {
+      const m = get(); if (!m) return needLogin('ข้อมูลของฉัน');
+      loadMine();
+      const r = mine && mine !== 'wait' ? mine : null;
+      return `<div class="wrap band"><div class="head"><h1>${esc(m.name)}</h1><div class="acts noprint"><button class="btn small" data-act="print">พิมพ์ / บันทึก PDF</button><button class="btn small line" data-act="mout">ออกจากระบบ</button></div></div><p class="meta">${esc([m.unit, m.kind].filter(Boolean).join(', '))}</p>${r ? Report.html(r) + partners() : merr ? `<p class="cerr">${esc(merr)}</p><button class="btn small" data-act="mretry">ลองอีกครั้ง</button>` : '<p class="empty">กำลังโหลดรายงาน…</p>'}</div>`;
+    },
+  };
+
+  const acts = {
+    mtab(d) { tabReg = !!d.i; document.activeElement?.blur(); gate(); },
+    mout() { if (confirm('ออกจากระบบสมาชิกบนเครื่องนี้หรือไม่')) { const m = get(); flush().finally(() => { Store.api('memberLogout', { member: m.token }).catch(() => {}); drop(); location.hash = '#home'; }); } },
+    mretry() { mine = null; merr = ''; redraw(); },
+    print() { window.print(); },
+    join(d) { log('join', d.id); LS.set('joined', [...LS.get('joined', []), get().id + d.id]); Core.toast('ลงชื่อเข้าร่วมแล้ว'); flush(); redraw(); },
+    opened(d) { log('open', d.id); },
+  };
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!['mreg', 'mlog', 'mform'].includes(f.id)) return; e.preventDefault();
+    const b = f.querySelector('button.btn'); b.disabled = true;
+    try {
+      if (f.id === 'mform') {
+        const a = {}; new FormData(f).forEach((v, k) => a[k] = v); await Store.api('respond', { member: get().token, form: f.dataset.id, answers: a });
+        Core.toast('ส่งแบบประเมินแล้ว ขอบคุณครับ'); mine = null; location.hash = '#forms';
+      } else {
+        const v = i => $('#' + i)?.value || '';
+        const r = await Store.api(f.id === 'mreg' ? 'register' : 'memberLogin', { phone: v('mphone'), pin: v('mpin'), name: v('mname'), unit: v('munit'), kind: v('mkind'), consent: $('#mok')?.checked });
+        keep(r.member);
+      }
+    } catch (x) { if (x.code === 'member') drop(); else if ($('#merr') && f.id !== 'mform') $('#merr').textContent = x.message; else Core.toast(x.message); }
+    b.disabled = false;
+  });
+  addEventListener('online', flush);
+  addEventListener('pagehide', flush);
+  return { get, log, view, visit, gate, partners, pages, acts, isVideo, fileLink, onDraw: f => redraw = f };
+})();
