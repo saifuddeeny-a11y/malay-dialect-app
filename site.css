@@ -127,3 +127,4 @@ body.gated{overflow:hidden}#gate{position:fixed;inset:0;z-index:60;overflow-y:au
 .band.narrow,.wrap.narrow{max-width:760px}
 #gate{background:#0d3b3a url("https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Mae_Nam_Pattani_%28Amphoe_Mueang_Yala%29.jpg/1280px-Mae_Nam_Pattani_%28Amphoe_Mueang_Yala%29.jpg") center/cover}
 .gate-ico{width:84px;height:84px}
+.gcred{font-size:.7rem;color:var(--soft);text-align:center;margin-top:10px}.gcred a{color:inherit}
