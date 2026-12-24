@@ -60,7 +60,7 @@ const Member = (() => {
 <label class="field"><span>เบอร์โทรศัพท์</span><input id="mphone" required inputmode="tel" maxlength="15" autocomplete="tel-national"></label>
 <label class="field"><span>${tabReg ? 'ตั้งรหัส PIN ตัวเลข 6 หลัก' : 'รหัส PIN 6 หลัก'}</span><input id="mpin" type="password" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="${tabReg ? 'new-password' : 'current-password'}"></label>
 ${tabReg ? '<label class="switch consent"><input type="checkbox" id="mok" required><span>ยินยอมให้เก็บชื่อ หน่วยงาน เบอร์โทร ประวัติการเรียน คะแนน และคำตอบแบบประเมิน เพื่อติดตามผลและพัฒนาหลักสูตร ผู้ดูแลหลักสูตรเป็นผู้เข้าถึง และขอให้ลบข้อมูลได้</span></label>' : '<p class="meta">ลืม PIN ให้แจ้งผู้ดูแลหลักสูตรเพื่อออกรหัสใหม่</p>'}
-<p class="cerr" id="merr" role="alert"></p><button class="btn">${tabReg ? 'ลงทะเบียนและเริ่มเรียน' : 'เข้าสู่ระบบ'}</button></form><p class="gcred">ภาพพื้นหลัง: ${Photos.hero.cap}. ${Photos.credit(Photos.hero)}</p></div>`;
+<p class="cerr" id="merr" role="alert"></p><button class="btn">${tabReg ? 'ลงทะเบียนและเริ่มเรียน' : 'เข้าสู่ระบบ'}</button></form><p class="gcred"><a href="privacy.html">นโยบายความเป็นส่วนตัว</a></p><p class="gcred">ภาพพื้นหลัง: ${Photos.hero.cap}. ${Photos.credit(Photos.hero)}</p></div>`;
   }
 
   /* ---------- กิจกรรม แบบประเมิน รายงานของฉัน ---------- */

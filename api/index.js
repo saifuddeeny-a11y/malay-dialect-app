@@ -145,9 +145,20 @@ async function callAI(sys, turns) {
   return bad(r.code === 429 ? 'โควตา AI เต็มชั่วคราว รอสักครู่แล้วลองใหม่' : r.code === 200 ? 'AI ไม่ตอบคำถามนี้ ลองถามใหม่ให้สั้นลง' : [400, 401, 403, 404].includes(r.code) ? 'ผู้ช่วย AI ยังใช้ไม่ได้ กรุณาแจ้งผู้ดูแลให้ตรวจกุญแจ AI' : 'AI ขัดข้องชั่วคราว ลองใหม่อีกครั้ง', 'ai');
 }
 
+/* ---------- รายงานคำตอบของผู้ช่วย ---------- */
+async function report(b) {
+  const answer = clip(b.answer, 4000).trim();
+  if (!answer) return bad('ไม่พบคำตอบที่จะรายงาน', 'bad');
+  if (await hit('report:' + Math.floor(Date.now() / 60000), 120) > 20) return bad('ส่งรายงานถี่เกินไป รอสักครู่แล้วลองใหม่');
+  await db('app_reports', { method: 'POST', body: { question: clip(b.question, 600), answer } });
+  return { ok: true };
+}
+const reports = async () => ({ ok: true, rows: await db('app_reports?select=id,at,question,answer&order=at.desc&limit=100') });
+const deleteReport = async b => { await db('app_reports?id=eq.' + (Math.trunc(Number(b.id)) || 0), { method: 'DELETE' }); return { ok: true }; };
+
 /* ---------- รับคำสั่ง ---------- */
 const people = require('./_members.js')({ db, eq, hit, peek, bad, env });
-const ADMIN = { save, reset, results, deleteResult, putAudio, password, aiStatus, ...people.admin };
+const ADMIN = { save, reset, results, deleteResult, putAudio, password, aiStatus, reports, deleteReport, ...people.admin };
 module.exports = async (req, res) => {
   const send = o => { res.statusCode = 200; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.setHeader('Cache-Control', 'no-store'); res.end(JSON.stringify(o)); };
   try {
@@ -163,6 +174,7 @@ module.exports = async (req, res) => {
     if (typeof b === 'string' || Buffer.isBuffer(b)) b = JSON.parse(String(b));
     if (b.action === 'submit') return send(await submit(b.result));
     if (b.action === 'chat') return send(await chat(b));
+    if (b.action === 'report') return send(await report(b));
     if (Object.hasOwn(people.open, b.action)) return send(await people.open[b.action](b));
     if (b.action === 'login') return send(await login(b.password));
     if (!await signedIn(b.token)) return send(bad('หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่', 'auth'));
