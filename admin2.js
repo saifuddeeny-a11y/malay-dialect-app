@@ -16,7 +16,7 @@ const Admin2 = (x) => {
     if (!dash) return `<section class="box"><h2>การใช้งาน</h2>${wait()}</section>`;
     const max = Math.max(1, ...dash.daily.map(d => d.n)), day = d => new Date(d + 'T00:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
     return `<section class="box"><h2>การใช้งาน</h2><div class="nums rep">${[[dash.members, 'สมาชิก'], [dash.today, 'เข้าใช้วันนี้'], [dash.week, 'เข้าใช้ใน 7 วัน'], [dash.tests, 'ครั้งที่สอบ'], [dash.avg == null ? '–' : dash.avg + '%', 'คะแนนเฉลี่ย'], [dash.pass == null ? '–' : dash.pass + '%', 'อัตราผ่าน']].map(([v, t]) => `<div><b>${esc(v)}</b><span>${t}</span></div>`).join('')}</div>
-<h3>ผู้เข้าใช้รายวัน 14 วันล่าสุด</h3><div class="cols" role="img" aria-label="${esc(dash.daily.map(d => day(d.day) + ' ' + d.n + ' คน').join(', '))}">${dash.daily.map(d => `<div title="${esc(day(d.day))} ${d.n} คน"><b>${d.n || ''}</b><i style="height:${d.n / max * 100}%"></i><small>${esc(day(d.day).split(' ')[0])}</small></div>`).join('')}</div></section>
+<h3>ผู้เข้าใช้รายวัน 14 วันล่าสุด</h3><div class="ucols" role="img" aria-label="${esc(dash.daily.map(d => day(d.day) + ' ' + d.n + ' คน').join(', '))}">${dash.daily.map(d => `<div title="${esc(day(d.day))} ${d.n} คน"><b>${d.n || ''}</b><i style="height:${d.n / max * 100}%"></i><small>${esc(day(d.day).split(' ')[0])}</small></div>`).join('')}</div></section>
 <section class="box"><h2>แยกตามหน่วยงาน</h2>${dash.units.length ? `<div class="scroll"><table><thead><tr><th>หน่วยงาน</th><th>สมาชิก</th><th>ใช้ใน 7 วัน</th><th>เคยสอบ</th><th>คะแนนสูงสุดเฉลี่ย</th></tr></thead><tbody>${dash.units.map(u => `<tr><td>${esc(u.unit)}</td><td>${u.members}</td><td>${u.active}</td><td>${u.tested}</td><td>${u.best == null ? '–' : u.best + '%'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">ยังไม่มีสมาชิก</p>'}
 ${dash.views.length ? `<h3 style="margin-top:18px">เนื้อหาที่เปิดบ่อย</h3><ul class="plain">${dash.views.map(v => `<li><span>${esc(Report.name(v.ref))}</span><span>${v.n} ครั้ง</span></li>`).join('')}</ul>` : ''}</section>`;
   }
@@ -61,7 +61,7 @@ ${f.questions.map((qn, j) => `<div class="qrow"><div class="wr sc" style="grid-t
 
   const open1 = id => { who = id; person = null; load(async () => { person = await Store.admin('member', { id }); }); redraw(); scrollTo(0, 0); };
   return {
-    dashboard, members, activities, forms: formsTab, upBtn,
+    dashboard, members, activities, forms: formsTab, upBtn, csv,
     // โหลดข้อมูลเมื่อเปิดแท็บ
     after(tab) {
       if (!gas() || err) return;

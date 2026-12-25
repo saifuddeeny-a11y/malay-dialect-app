@@ -24,14 +24,20 @@ const Core = (() => {
   const C = k => over[k] ?? base[k];
   const site = () => ({ ...base.site, ...C('site') });
   const lessons = () => [...new Set([...Object.keys(base), ...Object.keys(over)])].filter(k => k.startsWith('lesson-')).map(C).filter(l => l && !l.deleted).sort((a, b) => a.order - b.order);
-  const words = (sc = 'all') => lessons().filter(l => sc === 'all' || l.id === sc).flatMap(l => l.sets.flatMap(s => s.words.map(w => ({ ...w, lesson: l.id, set: s.title }))));
-  const lines = (sc = 'all') => lessons().filter(l => sc === 'all' || l.id === sc).flatMap(l => l.dialogs.flatMap(d => d.lines.map(x => ({ ...x, lesson: l.id, dialog: d.title }))));
+  const inScope = (l, sc) => sc === 'all' || l.id === sc || (sc === 'b2' && l.book === 2);
+  const words = (sc = 'all') => lessons().filter(l => inScope(l, sc)).flatMap(l => l.sets.flatMap(s => s.words.map(w => ({ ...w, lesson: l.id, set: s.title }))));
+  const lines = (sc = 'all') => lessons().filter(l => inScope(l, sc)).flatMap(l => l.dialogs.flatMap(d => d.lines.map(x => ({ ...x, lesson: l.id, dialog: d.title }))));
   // หมวดที่ขึ้นหน้า "ใช้ด่วน" ผู้ดูแลเปิดปิดเองได้ ค่าตั้งต้นคือหมวดคำสั่งและคำถามหลัก
-  const QUICK = ['u5s4', 'u2s4', 'u4s1', 'u5s3', 'u1s2'];
+  const QUICK = ['b2em1', 'b2em2', 'b2em3', 'b2em4', 'b2u5s2', 'b2u4s2', 'b2u0s7', 'u5s4', 'u2s4', 'u4s1', 'u5s3', 'u1s2'];
+  // คำที่คู่มือทำเครื่องหมาย ◆ หรือ ○ ไว้ ใช้เรียนได้ แต่ต้องแสดงว่ารอเจ้าของภาษายืนยัน ส่วนคำที่ติ๊กควรตรวจโดยไม่มีเครื่องหมาย จะไม่นำไปออกโจทย์
+  const usable = w => !w.chk || !!w.mark;
+  const mark = w => w.chk && w.mark ? `<span class="mk" title="รอเจ้าของภาษายืนยัน">${w.mark}<span class="sr"> รอเจ้าของภาษายืนยัน</span></span>` : '';
   const isQuick = s => s.quick ?? QUICK.includes(s.id);
   const rank = s => QUICK.includes(s.id) ? QUICK.indexOf(s.id) : 99;
-  const quickSets = () => lessons().flatMap(l => l.sets.filter(isQuick).map(s => ({ ...s, lesson: l, words: s.words.filter(w => !w.chk && !w.ml.includes('...')) }))).filter(s => s.words.length).sort((a, b) => rank(a) - rank(b));
+  const quickSets = () => lessons().flatMap(l => l.sets.filter(isQuick).map(s => ({ ...s, lesson: l, words: s.words.filter(w => usable(w) && !w.ml.includes('...')) }))).filter(s => s.words.length).sort((a, b) => rank(a) - rank(b));
 
+  // ไม่ให้เบราว์เซอร์ตัดคำมลายูกลางคำเมื่อขึ้นบรรทัดใหม่
+  const say2 = t => esc(t).split(' ').map(w => w && `<span class="w">${w}</span>`).join(' ');
   let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3200); }
   const player = new Audio();
   async function play(id) { try { player.src = await Store.getAudio(id); await player.play(); } catch (e) { toast(e.message?.startsWith('ไม่พบ') ? e.message : 'เล่นเสียงไม่ได้'); } }
@@ -66,5 +72,5 @@ const Core = (() => {
     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'content.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
     base = window.APP_CONTENT;
   }
-  return { boot, C, site, lessons, words, lines, isQuick, quickSets, toast, play, record, stopRec, canRecord, player, base: () => base, over: () => over, setAll: o => over = o, setOver(k, v) { over = { ...over }; if (v === undefined) delete over[k]; else over[k] = v; }, get ready() { return ready; }, get recording() { return !!recorder; } };
+  return { boot, C, site, lessons, words, lines, isQuick, usable, mark, say2, inScope, quickSets, toast, play, record, stopRec, canRecord, player, base: () => base, over: () => over, setAll: o => over = o, setOver(k, v) { over = { ...over }; if (v === undefined) delete over[k]; else over[k] = v; }, get ready() { return ready; }, get recording() { return !!recorder; } };
 })();

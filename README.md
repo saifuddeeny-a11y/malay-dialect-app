@@ -7,5 +7,6 @@
 
 ## รุ่น v8: สมาชิก กิจกรรม แบบประเมิน ไฟล์
 - ฐานข้อมูลเพิ่ม: app_users, app_user_sessions, app_events, app_responses, app_member_stats, app_dashboard() และ Storage bucket `app-files` (สาธารณะ, ไม่เกิน 50 MB ต่อไฟล์)
-- เซิร์ฟเวอร์: api/_members.js  หน้าเว็บ: member.js, report.js  หลังบ้าน: admin2.js
+- เซิร์ฟเวอร์: api/_members.js  หน้าเว็บ: member.js, report.js  หลังบ้าน: admin2.js, admin3.js
+- train.js คำนวณนาทีฝึก คลินิกภาษา ภารกิจ และแบบวัด 100 คะแนน จากรายการใน app_events (log, mission, self, clinic, speak)
 - api/_forms.json คือแบบประเมินตั้งต้น ต้องตรงกับ forms ใน content.json

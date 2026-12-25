@@ -45,24 +45,41 @@ module.exports = ({ db, eq, hit, peek, bad, env }) => {
   }
   const memberLogout = async b => { await db('app_user_sessions?token_hash=eq.' + sha(String(b.member || '')), { method: 'DELETE' }); return { ok: true }; };
 
-  const TYPES = ['login', 'view', 'practice', 'test', 'join', 'open'];
+  // log = นาทีฝึก, mission = ภารกิจ, self = ตรวจตัวเองท้ายหน่วย, clinic = จุดที่ต้องแก้, speak = คะแนนพูดจากกรรมการ (ผู้ดูแลเท่านั้น)
+  const TRAIN = ['log', 'mission', 'self', 'clinic', 'speak'];
+  const TYPES = ['login', 'view', 'practice', 'test', 'join', 'open', 'log', 'mission', 'self', 'clinic'];
+  const metaOf = v => { const t = JSON.stringify(v && typeof v === 'object' && !Array.isArray(v) ? v : {}); return t.length > 400 ? {} : JSON.parse(t); };
   const log = need(async (u, b) => {
     const now = Date.now();
     const rows = (Array.isArray(b.events) ? b.events : []).slice(0, 50).filter(e => e && TYPES.includes(e.type)).map(e => {
-      const at = Number(e.at), meta = JSON.stringify(e.meta || {});
-      return { user_id: u.id, type: e.type, ref: clip(e.ref, 80), meta: meta.length > 300 ? {} : JSON.parse(meta), at: new Date(at > now - 30 * 864e5 && at <= now + 60000 ? at : now).toISOString() };
+      const at = Number(e.at), m = metaOf(e.meta); delete m.by; // by ใส่ได้เฉพาะรายการที่ผู้ดูแลบันทึก
+      return { user_id: u.id, type: e.type, ref: clip(e.ref, 80), meta: m, at: new Date(at > now - 30 * 864e5 && at <= now + 60000 ? at : now).toISOString() };
     });
     if (rows.length) { await addEvent(rows); await db('app_users?id=eq.' + u.id, { method: 'PATCH', body: { last_seen: new Date().toISOString() } }); }
     return { ok: true };
   });
   async function report(id) {
-    const [stats, events, responses] = await Promise.all([
+    const [stats, events, responses, train, tests] = await Promise.all([
       db('app_member_stats?select=*&id=eq.' + id),
       db('app_events?select=at,type,ref,meta&user_id=eq.' + id + '&order=at.desc&limit=600'),
-      db('app_responses?select=form_id,answers,at&user_id=eq.' + id + '&order=at.desc')]);
-    return stats[0] ? { ok: true, stats: stats[0], events, responses } : bad('ไม่พบสมาชิก');
+      db('app_responses?select=form_id,answers,at&user_id=eq.' + id + '&order=at.desc'),
+      trainRows('&user_id=eq.' + id + '&order=at.desc&limit=1000'),
+      db('app_events?select=at,type,ref,meta&type=eq.test&user_id=eq.' + id + '&order=at.desc&limit=200')]);
+    return stats[0] ? { ok: true, stats: stats[0], events, responses, train, tests } : bad('ไม่พบสมาชิก');
   }
   const me = need(u => report(u.id));
+  /* ---------- บันทึกฝึก ภารกิจ คลินิกภาษา ---------- */
+  const trainRows = q => db('app_events?select=id,user_id,at,type,ref,meta&type=in.(' + TRAIN.join(',') + ')' + q);
+  const train = need(async u => {
+    const [events, tests, resp] = await Promise.all([trainRows('&user_id=eq.' + u.id + '&order=at.desc&limit=1000'), db('app_events?select=id,at,ref,meta&type=eq.test&user_id=eq.' + u.id + '&order=at.desc&limit=100'), db('app_responses?select=form_id&user_id=eq.' + u.id)]);
+    return { ok: true, events, tests, forms: resp.map(r => r.form_id) };
+  });
+  // ผู้เรียนลบได้เฉพาะรายการของตัวเองที่ไม่ได้มาจากผู้ดูแล
+  const trainDelete = need(async (u, b) => {
+    const k = String(b.k || ''); if (!/^[a-z0-9]{6,24}$/.test(k)) return bad('ไม่พบรายการนี้');
+    await db('app_events?user_id=eq.' + u.id + '&type=in.(log,mission,self,clinic)&meta->>k=eq.' + k + '&meta->>by=is.null', { method: 'DELETE' });
+    return { ok: true };
+  });
   const respond = need(async (u, b) => {
     const r = await db('app_content?select=data&key=eq.forms'), f = ((r[0] && r[0].data.items) || []).find(x => x.id === b.form);
     // แบบประเมินตั้งต้นที่ยังไม่เคยแก้ จะยังไม่มีในฐานข้อมูล
@@ -93,6 +110,28 @@ module.exports = ({ db, eq, hit, peek, bad, env }) => {
   const responses = async b => ({ ok: true, rows: await db('app_responses?select=answers,at,user:app_users(name,unit,phone)&form_id=' + eq(clip(b.form, 40)) + '&order=at.desc&limit=1000') });
   const joins = async b => ({ ok: true, rows: await db('app_events?select=at,user:app_users(id,name,unit,phone)&type=eq.join&ref=' + eq(clip(b.ref, 80)) + '&order=at.asc&limit=1000') });
 
+  /* ---------- ภาพรวมการฝึกของทุกคน และรายการที่ผู้ดูแลบันทึก ---------- */
+  async function cohort() {
+    const page = async f => { const out = []; for (let i = 0; i < 10; i++) { const r = await f('&limit=1000&offset=' + i * 1000); out.push(...r); if (r.length < 1000) break; } return out; };
+    const [users, events, tests, forms] = await Promise.all([
+      page(q => db('app_users?select=id,name,unit,kind,phone&order=name.asc,id.asc' + q)),
+      page(q => trainRows('&order=at.desc,id.desc' + q)),
+      page(q => db('app_events?select=id,user_id,at,ref,meta&type=eq.test&order=at.desc,id.desc' + q)),
+      page(q => db('app_responses?select=user_id,form_id,answers,at&form_id=in.(b2pre,b2post)&order=at.desc,user_id.asc' + q))]);
+    return { ok: true, users, events, tests, forms };
+  }
+  async function addEventFor(b) {
+    if (!TRAIN.includes(b.type)) return bad('ชนิดรายการไม่ถูกต้อง');
+    const id = uuid(b.user), u = await db('app_users?select=id&id=eq.' + id); if (!u[0]) return bad('ไม่พบผู้เรียน');
+    const at = Number(b.at), now = Date.now(), meta = metaOf(b.meta); if (!Object.keys(meta).length) return bad('ข้อมูลยาวเกินไป ย่อข้อความแล้วลองใหม่');
+    const r = await db('app_events', { method: 'POST', prefer: 'return=representation', body: { user_id: id, type: b.type, ref: clip(b.ref, 80), meta: { ...meta, by: 'staff' }, at: new Date(at > now - 400 * 864e5 && at <= now + 864e5 ? at : now).toISOString() } });
+    return { ok: true, event: r[0] };
+  }
+  async function deleteEvent(b) {
+    const id = Number(b.id); if (!Number.isSafeInteger(id) || id < 1) return bad('ไม่พบรายการนี้');
+    await db('app_events?id=eq.' + id + '&type=in.(' + TRAIN.join(',') + ')', { method: 'DELETE' }); return { ok: true };
+  }
+
   const EXT = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'mp4', 'webm', 'mov', 'mp3', 'm4a', 'zip'];
   async function uploadUrl(b) {
     const ext = String(b.name || '').split('.').pop().toLowerCase();
@@ -107,7 +146,7 @@ module.exports = ({ db, eq, hit, peek, bad, env }) => {
     return { ok: true, put: base + '/storage/v1' + j.url, url: base + '/storage/v1/object/public/' + path };
   }
   return {
-    open: { register, memberLogin, memberLogout, log, me, respond },
-    admin: { dashboard, members, member, deleteMember, resetPin, responses, joins, uploadUrl },
+    open: { register, memberLogin, memberLogout, log, me, respond, train, trainDelete },
+    admin: { dashboard, members, member, deleteMember, resetPin, responses, joins, uploadUrl, cohort, addEvent: addEventFor, deleteEvent },
   };
 };
