@@ -46,8 +46,8 @@ module.exports = ({ db, eq, hit, peek, bad, env }) => {
   const memberLogout = async b => { await db('app_user_sessions?token_hash=eq.' + sha(String(b.member || '')), { method: 'DELETE' }); return { ok: true }; };
 
   // log = นาทีฝึก, mission = ภารกิจ, self = ตรวจตัวเองท้ายหน่วย, clinic = จุดที่ต้องแก้, speak = คะแนนพูดจากกรรมการ (ผู้ดูแลเท่านั้น)
-  const TRAIN = ['log', 'mission', 'self', 'clinic', 'speak'];
-  const TYPES = ['login', 'view', 'practice', 'test', 'join', 'open', 'log', 'mission', 'self', 'clinic'];
+  const TRAIN = ['log', 'mission', 'self', 'clinic', 'word', 'speak'];
+  const TYPES = ['login', 'view', 'practice', 'test', 'join', 'open', 'log', 'mission', 'self', 'clinic', 'word'];
   const metaOf = v => { const t = JSON.stringify(v && typeof v === 'object' && !Array.isArray(v) ? v : {}); return t.length > 400 ? {} : JSON.parse(t); };
   const log = need(async (u, b) => {
     const now = Date.now();
@@ -77,7 +77,7 @@ module.exports = ({ db, eq, hit, peek, bad, env }) => {
   // ผู้เรียนลบได้เฉพาะรายการของตัวเองที่ไม่ได้มาจากผู้ดูแล
   const trainDelete = need(async (u, b) => {
     const k = String(b.k || ''); if (!/^[a-z0-9]{6,24}$/.test(k)) return bad('ไม่พบรายการนี้');
-    await db('app_events?user_id=eq.' + u.id + '&type=in.(log,mission,self,clinic)&meta->>k=eq.' + k + '&meta->>by=is.null', { method: 'DELETE' });
+    await db('app_events?user_id=eq.' + u.id + '&type=in.(log,mission,self,clinic,word)&meta->>k=eq.' + k + '&meta->>by=is.null', { method: 'DELETE' });
     return { ok: true };
   });
   const respond = need(async (u, b) => {

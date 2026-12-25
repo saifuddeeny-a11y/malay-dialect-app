@@ -38,6 +38,8 @@ const Core = (() => {
 
   // ไม่ให้เบราว์เซอร์ตัดคำมลายูกลางคำเมื่อขึ้นบรรทัดใหม่
   const say2 = t => esc(t).split(' ').map(w => w && `<span class="w">${w}</span>`).join(' ');
+  // ชื่อแอปสามมิติ ถ้าผู้ดูแลเปลี่ยนชื่อเว็บจะแสดงเป็นตัวอักษรธรรมดา
+  const brand = () => site().title === 'Melayu Thin' ? '<img class="brand3d" src="icons/mt-name.png" alt="Melayu Thin" width="760" height="170">' : esc(site().title);
   let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3200); }
   const player = new Audio();
   async function play(id) { try { player.src = await Store.getAudio(id); await player.play(); } catch (e) { toast(e.message?.startsWith('ไม่พบ') ? e.message : 'เล่นเสียงไม่ได้'); } }
@@ -72,5 +74,5 @@ const Core = (() => {
     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'content.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
     base = window.APP_CONTENT;
   }
-  return { boot, C, site, lessons, words, lines, isQuick, usable, mark, say2, inScope, quickSets, toast, play, record, stopRec, canRecord, player, base: () => base, over: () => over, setAll: o => over = o, setOver(k, v) { over = { ...over }; if (v === undefined) delete over[k]; else over[k] = v; }, get ready() { return ready; }, get recording() { return !!recorder; } };
+  return { boot, C, site, lessons, words, lines, isQuick, usable, mark, say2, brand, inScope, quickSets, toast, play, record, stopRec, canRecord, player, base: () => base, over: () => over, setAll: o => over = o, setOver(k, v) { over = { ...over }; if (v === undefined) delete over[k]; else over[k] = v; }, get ready() { return ready; }, get recording() { return !!recorder; } };
 })();

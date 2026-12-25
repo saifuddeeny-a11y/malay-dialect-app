@@ -1,6 +1,6 @@
 // ทำให้แอปเปิดได้แบบออฟไลน์  *** ทุกครั้งที่แก้ไฟล์ในโฟลเดอร์นี้ ให้เปลี่ยนเลข V ***
-const V = 'v16', SHELL = 'mly-' + V, RUN = 'mly-run';
-const FILES = ['./', 'index.html', 'base.css', 'site.css', 'art.js', 'site.js', 'chat.js', 'report.js', 'member.js', 'train.js', 'privacy.html', 'core.js', 'store.js', 'config.js', 'content.json', 'manifest.webmanifest', 'icons/icon3d-192.png', 'icons/icon3d-512.png',
+const V = 'v17', SHELL = 'mly-' + V, RUN = 'mly-run';
+const FILES = ['./', 'index.html', 'base.css', 'site.css', 'art.js', 'site.js', 'chat.js', 'report.js', 'member.js', 'train.js', 'guide.js', 'privacy.html', 'core.js', 'store.js', 'config.js', 'content.json', 'manifest.webmanifest', 'icons/mt-192.png', 'icons/mt-name.png', 'icons/mt-512.png',
   'fonts/prompt-thai-500-normal.woff2', 'fonts/prompt-thai-600-normal.woff2', 'fonts/prompt-thai-700-normal.woff2', 'fonts/prompt-latin-500-normal.woff2', 'fonts/prompt-latin-600-normal.woff2', 'fonts/prompt-latin-700-normal.woff2', 'fonts/sarabun-thai-400-normal.woff2', 'fonts/sarabun-thai-600-normal.woff2', 'fonts/sarabun-latin-400-normal.woff2', 'fonts/sarabun-latin-600-normal.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('mly-') && n !== SHELL && n !== RUN).map(n => caches.delete(n)))).then(() => self.clients.claim())));

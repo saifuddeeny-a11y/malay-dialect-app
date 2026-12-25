@@ -195,7 +195,7 @@ play(d) { Core.play(d.id); }, resend() { flush(); }, rkind(d) { startRv(d.id, ta
   return {
     show() {
       if (!wired) { wired = true; const on = (t, f) => document.addEventListener(t, e => active && f(e)); on('click', e => { const el = e.target.closest('[data-act]'); if (el) return act[el.dataset.act]?.(el.dataset, el, e); if (tab === 'lessons' && key && e.target.closest('#back')) act.aback(); }); on('input', e => H.input(e)); on('change', e => H.change(e)); on('submit', e => { e.preventDefault(); H.submit(e); }); }
-      active = true; document.documentElement.classList.remove('big'); $('#bo').hidden = false; $('#css-admin').disabled = false; document.title = 'ระบบหลังบ้าน ภาษามลายูถิ่น'; if (!dirty) { tab = section(); key = null; } draw(); scrollTo(0, 0);
+      active = true; document.documentElement.classList.remove('big'); $('#bo').hidden = false; $('#css-admin').disabled = false; document.title = 'ระบบหลังบ้าน Melayu Thin'; if (!dirty) { tab = section(); key = null; } draw(); scrollTo(0, 0);
     },
     hide() { active = false; $('#bo').hidden = true; $('#css-admin').disabled = true; }, route,
     snap: () => unsaved() || rv ? { tab, key, draft, dirty, rv: rv && { ...rv, form: null } } : undefined, restore(d) { if (d) ({ tab, key, draft, dirty, rv } = d); },
