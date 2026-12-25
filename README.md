@@ -10,3 +10,4 @@
 - เซิร์ฟเวอร์: api/_members.js  หน้าเว็บ: member.js, report.js  หลังบ้าน: admin2.js, admin3.js
 - train.js คำนวณนาทีฝึก คลินิกภาษา ภารกิจ และแบบวัด 100 คะแนน จากรายการใน app_events (log, mission, self, clinic, speak)
 - api/_forms.json คือแบบประเมินตั้งต้น ต้องตรงกับ forms ใน content.json
+- plan.js แสดงกำหนดการรายหน่วยงานจาก schedule.plan
