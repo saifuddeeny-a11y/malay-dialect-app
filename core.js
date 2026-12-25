@@ -39,7 +39,7 @@ const Core = (() => {
   // ไม่ให้เบราว์เซอร์ตัดคำมลายูกลางคำเมื่อขึ้นบรรทัดใหม่
   const say2 = t => esc(t).split(' ').map(w => w && `<span class="w">${w}</span>`).join(' ');
   // ชื่อแอปสามมิติ ถ้าผู้ดูแลเปลี่ยนชื่อเว็บจะแสดงเป็นตัวอักษรธรรมดา
-  const brand = () => site().title === 'Melayu Thin' ? '<img class="brand3d" src="icons/mt-name.png" alt="Melayu Thin" width="760" height="170">' : esc(site().title);
+  const brand = () => site().title === 'Melayu Thin' ? '<img class="brand3d" src="icons/mt-name.png" alt="Melayu Thin" width="760" height="400">' : esc(site().title);
   let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3200); }
   const player = new Audio();
   async function play(id) { try { player.src = await Store.getAudio(id); await player.play(); } catch (e) { toast(e.message?.startsWith('ไม่พบ') ? e.message : 'เล่นเสียงไม่ได้'); } }

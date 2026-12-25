@@ -22,3 +22,4 @@
 @media(max-width:1240px){.wr,.wr.ln,.wr.md{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(max-width:900px){.grid2:not(.g2k),.day,.wr,.wr.ln,.wr.md,.wr.sc{grid-template-columns:minmax(0,1fr)}.end .btn{flex:1 1 auto}}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:11px 0;border-bottom:1px solid var(--line)}.stack td{border:0!important;padding:2px 0!important}.stack td[data-l]::before{content:attr(data-l) "  ";color:var(--soft)}.row1{grid-template-columns:minmax(0,1fr)}}
+.pwrow{display:flex;gap:8px;align-items:center}.pwrow input{flex:1;min-width:0}.pwrow .btn{flex:none}
