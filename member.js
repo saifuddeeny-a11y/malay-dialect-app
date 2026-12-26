@@ -66,7 +66,6 @@ ${tabReg ? '<label class="switch consent"><input type="checkbox" id="mok" requir
 
   /* ---------- กิจกรรม แบบประเมิน รายงานของฉัน ---------- */
   const fileLink = f => safeUrl(f.url) ? `<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener" data-act="opened" data-id="${esc(f.name)}">${I.file}<span>${esc(f.name)}</span></a>` : '';
-  const isVideo = u => /\.(mp4|webm|mov)(\?|$)/i.test(u || '');
   function loadMine() {
     const m = get(); if (!m || mine || merr) return;
     mine = 'wait'; flush().then(() => Store.api('me', { member: m.token })).then(r => { mine = r; redraw(); }).catch(e => { mine = null; if (e.code === 'member') return drop(); merr = e.message; redraw(); });
@@ -76,8 +75,18 @@ ${tabReg ? '<label class="switch consent"><input type="checkbox" id="mok" requir
   const needLogin = t => `<div class="wrap empty"><h1>${t}</h1><p>ใช้ได้เมื่อเข้าสู่ระบบสมาชิกบนเว็บไซต์จริง</p></div>`;
   const pages = {
     activities() {
-      const a = items('activities').filter(x => x.title);
-      return `<div class="wrap band">${SubTabs('activities', ACT_TABS)}${a.length ? `<ul class="acti">${a.map(x => `<li><h3>${esc(x.title)}</h3>${x.date ? `<p class="meta">${esc(x.date)}</p>` : ''}${x.detail ? `<p class="pre">${esc(x.detail)}</p>` : ''}${(x.files || []).map(f => isVideo(f.url) && safeUrl(f.url) ? `<video controls preload="metadata" src="${esc(f.url)}"></video>` : fileLink(f)).join('')}<div class="acts">${safeUrl(x.link) ? `<a class="btn small line" href="${esc(x.link)}" target="_blank" rel="noopener">เปิดลิงก์</a>` : ''}${items('forms').some(f => f.id === x.form && f.open) ? `<a class="btn small gold" href="#form-${esc(x.form)}">ทำแบบประเมิน</a>` : ''}${x.signup !== false && get() ? (joined(x.id) ? '<span class="tag-ok">ลงชื่อแล้ว</span>' : `<button class="btn small" data-act="join" data-id="${esc(x.id)}">ลงชื่อเข้าร่วม</button>`) : ''}</div></li>`).join('')}</ul>` : '<p class="empty">ยังไม่มีกิจกรรม เมื่อผู้ดูแลเพิ่มกิจกรรมจะแสดงที่นี่</p>'}</div>`;
+      const a = Media.acts(), on = a.filter(x => Media.state(x) !== 'past'), old = a.filter(x => Media.state(x) === 'past');
+      return `<div class="wrap band">${SubTabs('activities', ACT_TABS)}${on.length ? `<div class="agrid">${on.map(x => `<a class="ac" href="#activity-${esc(x.id)}"><span class="pic">${Media.pic(x)}</span><span class="cap"><span class="between"><span class="meta">${Media.act(x).join(' ')}</span>${Media.pill(x)}</span><b>${esc(x.title)}</b>${Media.when(x) ? `<span class="meta">🗓️ ${esc(Media.when(x))}</span>` : ''}${x.place ? `<span class="meta">📍 ${esc(x.place)}</span>` : ''}</span></a>`).join('')}</div>` : '<div class="card empty">ยังไม่มีกิจกรรมที่เปิดอยู่</div>'}${old.length ? `<h2 class="sec">กิจกรรมที่จบแล้ว</h2><div class="list">${old.map(Media.row).join('')}</div>` : ''}</div>`;
+    },
+    // หน้ากิจกรรมหนึ่งรายการ ปุ่มทุกปุ่มมาจากที่ผู้ดูแลกำหนด
+    activity(id) {
+      const x = Media.acts().find(y => y.id === id); if (!x) return '<div class="card empty"><p>กิจกรรมนี้ปิดหรือถูกลบแล้ว</p><p><a href="#activities">ดูกิจกรรมอื่น</a></p></div>';
+      if (x.signup) loadMine(); const l = Core.lessons().find(y => y.id === x.lesson), T = Train.mine(), end = Media.state(x) === 'past', did = T.mis.has('act:' + x.id), files = (x.files || []).filter(f => safeUrl(f.url));
+      const go = !Media.GO[x.go] ? '' : x.go === 'lesson' ? (l ? `<a class="btn" href="#lesson-${esc(l.id)}">เปิดบทเรียน</a>` : '') : ['test', 'exam'].includes(x.go) ? `<a class="btn" href="#${x.go}">เริ่ม${Media.GO[x.go]}</a>` : `<button class="btn" data-act="actgo" data-id="${esc(x.go)}" data-l="${esc(l?.id || 'all')}">เริ่ม${Media.GO[x.go]}</button>`;
+      return `<div class="narrow"><article class="card act1">${safeUrl(x.poster) ? `<button type="button" class="poster" data-act="zoom" data-u="${esc(x.poster)}" data-t="${esc(x.title)}" aria-label="ดูโปสเตอร์เต็มจอ"><img src="${esc(x.poster)}" alt="โปสเตอร์ ${esc(x.title)}" decoding="async"></button>` : ''}<div class="between"><span class="meta">${Media.act(x).join(' ')}</span>${Media.pill(x)}</div><h1>${esc(x.title)}</h1>${Media.when(x) ? `<p>🗓️ ${esc(Media.when(x))}</p>` : ''}${x.place ? `<p>📍 ${esc(x.place)}</p>` : ''}${l ? `<p>📖 <a href="#lesson-${esc(l.id)}">${esc(l.title)}</a></p>` : ''}${x.detail ? `<p class="pre">${esc(x.detail)}</p>` : ''}
+${files.map(f => Media.isVid(f.url) ? `<video controls playsinline preload="none" src="${esc(f.url)}" title="${esc(f.name)}"></video>` : Media.isAud(f.url) ? `<p class="meta">${esc(f.name)}</p><audio controls preload="none" src="${esc(f.url)}"></audio>` : fileLink(f)).join('')}
+<div class="acts">${go}${items('forms').some(f => f.id === x.form && f.open) ? `<a class="btn gold" href="#form-${esc(x.form)}">ทำแบบประเมิน</a>` : ''}${safeUrl(x.link) ? `<a class="btn line" href="${esc(x.link)}" target="_blank" rel="noopener">เปิดลิงก์</a>` : ''}</div>
+${get() && (x.signup || x.done) ? `<div class="acts sign">${x.signup ? (joined(x.id) ? '<span class="tag-ok">✓ ลงชื่อแล้ว</span>' : end ? '' : `<button class="btn line" data-act="join" data-id="${esc(x.id)}">ลงชื่อเข้าร่วม</button>`) : ''}${x.done ? (did ? `<span class="tag-ok">✓ ทำเสร็จแล้ว</span><button class="btn small line" data-act="adone" data-id="${esc(x.id)}" data-off="1">ยกเลิก</button>` : `<button class="btn line" data-act="adone" data-id="${esc(x.id)}">ทำเสร็จแล้ว</button>`) : ''}</div>` : ''}</article></div>`;
     },
     forms() {
       loadMine(); const f = items('forms').filter(x => x.open);
@@ -114,6 +123,7 @@ ${m ? '<button class="btn line block" data-act="mout">ออกจากระ�
     bigme() { document.activeElement?.blur(); const b = !document.documentElement.classList.contains('big'); document.documentElement.classList.toggle('big', b); LS.set('big', b); redraw(); },
     mretry() { mine = null; merr = ''; redraw(); },
     print() { window.print(); },
+    adone(d) { Train.add('mission', 'act:' + d.id, d.off ? { off: 1 } : { on: 1 }); Core.toast(d.off ? 'ยกเลิกแล้ว' : 'บันทึกว่าทำเสร็จแล้ว'); redraw(); },
     join(d) { log('join', d.id); LS.set('joined', [...LS.get('joined', []), get().id + d.id]); Core.toast('ลงชื่อเข้าร่วมแล้ว'); flush(); redraw(); },
     opened(d) { log('open', d.id); },
   };
@@ -134,5 +144,5 @@ ${m ? '<button class="btn line block" data-act="mout">ออกจากระ�
   });
   addEventListener('online', flush);
   addEventListener('pagehide', flush);
-  return { installBox, get, log, flush, view, visit, gate, partners, pages, acts, isVideo, fileLink, onDraw: f => redraw = f };
+  return { installBox, get, log, flush, view, visit, gate, partners, pages, acts, fileLink, onDraw: f => redraw = f };
 })();

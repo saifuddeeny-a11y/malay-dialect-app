@@ -34,12 +34,14 @@ const Store = (() => {
     api: (action, body = {}) => call({ action, ...body }),
     admin: (action, body = {}) => call({ action, token, ...body }),
     // อัปโหลดไฟล์ตรงไปที่เก็บไฟล์ ด้วยลิงก์ชั่วคราวที่เซิร์ฟเวอร์ออกให้
+    // ชนิดไฟล์ตามนามสกุล เพราะโทรศัพท์และ Windows ส่งชื่อชนิดไม่ตรงกับที่เก็บไฟล์รับ (เช่น m4a, zip)
     async upload(file, progress) {
+      const MIME = { m4a: 'audio/mp4', mp3: 'audio/mpeg', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', zip: 'application/zip', pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }, type = MIME[file.name.split('.').pop().toLowerCase()] || file.type;
       if (mode !== 'gas') throw new Error('อัปโหลดได้บนเว็บจริงเท่านั้น');
       const j = await call({ action: 'uploadUrl', token, name: file.name, size: file.size });
       await new Promise((ok, no) => {
         const x = new XMLHttpRequest(), fail = () => no(new Error('อัปโหลดไม่สำเร็จ ตรวจชนิดไฟล์และอินเทอร์เน็ตแล้วลองใหม่'));
-        x.open('PUT', j.put); if (file.type) x.setRequestHeader('Content-Type', file.type);
+        x.open('PUT', j.put); if (type) x.setRequestHeader('Content-Type', type);
         x.upload.onprogress = e => e.lengthComputable && progress?.(Math.round(e.loaded / e.total * 100));
         x.onload = () => x.status < 300 ? ok() : fail(); x.onerror = fail; x.send(file);
       });
@@ -56,6 +58,7 @@ const Store = (() => {
         if (db) db.collection('content').onSnapshot(s => { if (s.metadata.fromCache && s.empty) return; const o = {}; s.docs.forEach(d => { const v = d.data(); o[d.id] = { data: v.data, ver: v.at }; }); applyItems(o); }, () => {});
       }
     },
+    async refresh() { const j = await (await fetch(api + '?action=content')).json(); if (j.ok && j.items) applyItems(j.items); },
     canEdit: () => mode !== 'claude' || (editor && !!db),
     isAdmin: () => mode === 'gas' ? !!token : S.canEdit() && open,
     usesDefault: () => mode === 'gas' && weak,

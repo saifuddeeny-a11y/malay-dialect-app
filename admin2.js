@@ -1,12 +1,12 @@
 // หลังบ้านส่วนสมาชิก: แดชบอร์ด ผู้เรียน กิจกรรม แบบประเมิน และการอัปโหลดไฟล์
 const Admin2 = (x) => {
   const { inp, field, del, save, mark, redraw, draw, guard, set, at, confirm2 } = x, toast = Core.toast;
-  let dash = null, list = null, who = null, person = null, q = '', unit = '', ans = null, ansForm = null, joinsOf = null, joinRows = null, err = '';
+  let dash = null, list = null, who = null, person = null, q = '', unit = '', ans = null, ansForm = null, err = '';
   const gas = () => Store.mode === 'gas';
   const offline = '<p class="empty">ส่วนนี้ใช้ได้บนเว็บจริงที่เชื่อมฐานข้อมูลแล้ว</p>';
   const wait = () => err ? `<p class="warn">${esc(err)}</p><button class="btn small" data-act="mreload">ลองอีกครั้ง</button>` : '<p class="empty">กำลังโหลด…</p>';
   const uploading = new Set();
-  const upBtn = (path, label, accept = '', mode = '') => `<label class="btn small line" style="cursor:pointer">${I.file}<span>${label}</span><input type="file" data-up="${path}" data-mode="${mode}" ${accept ? `accept="${accept}"` : ''} hidden></label>`;
+  const upBtn = (path, label, accept = '') => `<label class="btn small line" style="cursor:pointer">${I.file}<span>${label}</span><input type="file" data-up="${path}" ${accept ? `accept="${accept}"` : ''} hidden></label>`;
   async function load(f) { err = ''; try { await f(); } catch (e) { err = e.message; if (e.code === 'auth') return draw(); } redraw(); }
   const num = v => v == null ? '–' : v;
   const csv = (name, rows) => { const c = v => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }; return guard(() => Store.saveFile(name, '\ufeff' + rows.map(r => r.map(c).join(',')).join('\r\n'), 'text/csv')); };
@@ -34,15 +34,8 @@ ${dash.views.length ? `<h3 style="margin-top:18px">เนื้อหาที�
     return `<div class="acts"><input id="mq" type="search" placeholder="ค้นชื่อหรือเบอร์โทร" aria-label="ค้นชื่อหรือเบอร์โทร" value="${esc(q)}" style="max-width:280px"><select id="munitf" aria-label="กรองตามหน่วยงาน" style="max-width:240px"><option value="">ทุกหน่วยงาน</option>${us.map(u => `<option ${u === unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select><button class="btn small" data-act="mcsv">ดาวน์โหลดสรุป CSV</button><button class="btn small line" data-act="mreload">โหลดใหม่</button></div><p class="meta" style="margin-top:10px">สมาชิก ${list.length} คน แตะชื่อเพื่อดูรายงานรายบุคคล</p><div class="scroll"><table class="stack"><thead><tr><th>ชื่อ–สกุล</th><th>หน่วยงาน</th><th>เข้าใช้</th><th>ฝึก</th><th>สอบสูงสุด</th><th>ล่าสุด</th></tr></thead><tbody id="mrows">${rows()}</tbody></table></div>`;
   }
 
-  /* ---------- กิจกรรมและแบบประเมิน ---------- */
+  /* ---------- แบบประเมิน ---------- */
   const forms = () => Core.C('forms')?.items || [];
-  function activities(draft, open) {
-    return `<p class="meta">กิจกรรมแสดงในหน้า “กิจกรรม” แนบไฟล์ใบงาน ใบประเมิน หรือวิดีโอได้ (ไฟล์ละไม่เกิน 50 MB)</p>${draft.items.map((a, i) => `<details class="set" data-o="${esc(a.id)}" ${open.has(a.id) ? 'open' : ''}><summary>${esc(a.title || 'กิจกรรมใหม่')}</summary><div style="padding:6px 0 14px"><div class="grid2">${field('ชื่อกิจกรรม', `items.${i}.title`, a.title, 'maxlength="150"')}${field('วันเวลา', `items.${i}.date`, a.date, 'maxlength="80"')}</div><label class="field"><span>รายละเอียด</span><textarea data-p="items.${i}.detail" maxlength="3000">${esc(a.detail)}</textarea></label><div class="grid2">${field('ลิงก์ https:// (ถ้ามี)', `items.${i}.link`, a.link, 'type="url"')}<label class="field"><span>แบบประเมินของกิจกรรมนี้</span><select data-p="items.${i}.form"><option value="">ไม่มี</option>${forms().map(f => `<option value="${esc(f.id)}" ${a.form === f.id ? 'selected' : ''}>${esc(f.title)}${f.open ? '' : ' (ปิดอยู่)'}</option>`).join('')}</select></label></div>
-<label class="switch"><input type="checkbox" data-p="items.${i}.signup" ${a.signup !== false ? 'checked' : ''}>ให้สมาชิกกดลงชื่อเข้าร่วม</label>
-${(a.files || []).map((f, j) => `<div class="wr sc" style="grid-template-columns:minmax(0,1fr) auto">${inp(`items.${i}.files.${j}.name`, f.name, 'ชื่อไฟล์')}<div class="tools"><a class="btn small line" href="${esc(safeUrl(f.url))}" target="_blank" rel="noopener">เปิด</a>${del(`items.${i}.files.${j}`, 'เอาไฟล์ออก')}</div></div>`).join('')}
-<div class="acts" style="margin-top:10px">${upBtn(`items.${i}.files`, 'อัปโหลดไฟล์หรือวิดีโอ', '', 'add')}<button type="button" class="btn small line" data-act="mjoins" data-id="${esc(a.id)}">ดูรายชื่อผู้เข้าร่วม</button>${del('items.' + i, 'ลบกิจกรรมนี้')}</div>
-${joinsOf === a.id ? (joinRows ? `<p style="margin-top:12px">เข้าร่วม ${joinRows.length} คน ${joinRows.length ? '<button type="button" class="btn small line" data-act="jcsv">ดาวน์โหลด CSV</button>' : ''}</p><ul class="plain">${joinRows.map(r => `<li><span>${esc(r.user.name)} <small>${esc(r.user.unit)}</small></span><span>${esc(fmtDate(r.at))}</span></li>`).join('')}</ul>` : wait()) : ''}</div></details>`).join('')}<p style="margin:14px 0"><button class="btn small line" data-act="aadd" data-p="items">เพิ่มกิจกรรม</button></p>${save()}`;
-  }
   const TYPE = { rate: 'ให้คะแนน 1–5', choice: 'เลือกตอบ', text: 'เขียนตอบ' };
   function summary(f) {
     if (!ans) return wait();
@@ -54,40 +47,35 @@ ${joinsOf === a.id ? (joinRows ? `<p style="margin-top:12px">เข้าร่�
       return `<div style="margin:12px 0"><p><strong>${i + 1}. ${esc(qn.q)}</strong></p>${body}</div>`; }).join('')}`;
   }
   function formsTab(draft, open) {
-    return `<p class="meta">เครื่องมือประเมินออนไลน์ เปิดรับคำตอบแล้วจึงแสดงให้สมาชิก แต่ละคนส่งได้หนึ่งชุด แก้คำตอบได้ ไฟล์ใบประเมินแบบ Word หรือ PDF ให้แนบในกิจกรรมหรือคลังสื่อ</p>${draft.items.map((f, i) => `<details class="set" data-o="${esc(f.id)}" ${open.has(f.id) ? 'open' : ''}><summary>${esc(f.title || 'แบบประเมินใหม่')} <span class="meta">${f.open ? 'เปิดรับคำตอบ' : 'ปิดอยู่'}</span></summary><div style="padding:6px 0 14px"><label class="switch"><input type="checkbox" data-p="items.${i}.open" ${f.open ? 'checked' : ''}>เปิดรับคำตอบ</label><div class="grid2">${field('ชื่อแบบประเมิน', `items.${i}.title`, f.title, 'maxlength="150"')}${field('ประเภท เช่น ก่อนเรียน ความพึงพอใจ', `items.${i}.kind`, f.kind, 'maxlength="60"')}</div>${field('คำชี้แจง', `items.${i}.intro`, f.intro, 'maxlength="500"')}
+    return `<p class="meta">เครื่องมือประเมินออนไลน์ เปิดรับคำตอบแล้วจึงแสดงให้สมาชิก แต่ละคนส่งได้หนึ่งชุด แก้คำตอบได้ ไฟล์ใบประเมินแบบ Word หรือ PDF ให้แนบในกิจกรรมหรือหน้าสื่อ</p>${draft.items.map((f, i) => `<details class="set" data-o="${esc(f.id)}" ${open.has(f.id) ? 'open' : ''}><summary>${esc(f.title || 'แบบประเมินใหม่')} <span class="meta">${f.open ? 'เปิดรับคำตอบ' : 'ปิดอยู่'}</span></summary><div style="padding:6px 0 14px"><label class="switch"><input type="checkbox" data-p="items.${i}.open" ${f.open ? 'checked' : ''}>เปิดรับคำตอบ</label><div class="grid2">${field('ชื่อแบบประเมิน', `items.${i}.title`, f.title, 'maxlength="150"')}${field('ประเภท เช่น ก่อนเรียน ความพึงพอใจ', `items.${i}.kind`, f.kind, 'maxlength="60"')}</div>${field('คำชี้แจง', `items.${i}.intro`, f.intro, 'maxlength="500"')}
 ${f.questions.map((qn, j) => `<div class="qrow"><div class="wr sc" style="grid-template-columns:150px minmax(0,1fr) auto"><select data-p="items.${i}.questions.${j}.type" data-redraw aria-label="ชนิดคำถาม">${Object.entries(TYPE).map(([k, t]) => `<option value="${k}" ${qn.type === k ? 'selected' : ''}>${t}</option>`).join('')}</select>${inp(`items.${i}.questions.${j}.q`, qn.q, `ข้อ ${j + 1}`)}<div class="tools">${del(`items.${i}.questions.${j}`, 'ลบข้อนี้')}</div></div>${qn.type === 'choice' ? `<textarea data-p="items.${i}.questions.${j}.options" data-lines aria-label="ตัวเลือก บรรทัดละหนึ่งข้อ" placeholder="ตัวเลือก บรรทัดละหนึ่งข้อ">${esc((qn.options || []).join('\n'))}</textarea>` : ''}</div>`).join('')}
 <div class="acts" style="margin-top:12px"><button type="button" class="btn small line" data-act="aadd" data-p="items.${i}.questions">เพิ่มคำถาม</button><button type="button" class="btn small" data-act="fsum" data-id="${esc(f.id)}">ดูผลการประเมิน</button>${del('items.' + i, 'ลบแบบประเมินนี้')}</div>${ansForm === f.id ? summary(f) : ''}</div></details>`).join('')}<p style="margin:14px 0"><button class="btn small line" data-act="aadd" data-p="items">เพิ่มแบบประเมิน</button></p>${save()}`;
   }
 
   const open1 = id => { who = id; person = null; load(async () => { person = await Store.admin('member', { id }); }); redraw(); scrollTo(0, 0); };
   return {
-    dashboard, members, activities, forms: formsTab, upBtn, csv,
+    dashboard, members, forms: formsTab, upBtn, csv,
     // โหลดข้อมูลเมื่อเปิดแท็บ
     after(tab) {
       if (!gas() || err) return;
       if (tab === 'over' && !dash) load(async () => { dash = (await Store.admin('dashboard')).data; });
       if (tab === 'members' && !list && !who) load(async () => { list = (await Store.admin('members')).members; });
     },
-    enter() { dash = list = person = ans = joinRows = null; who = ansForm = joinsOf = null; err = ''; },
+    enter() { dash = list = person = ans = null; who = ansForm = null; err = ''; },
     newItem(tab, p, id, open) {
-      if (tab === 'activities') { open.add(id); return { id, title: '', date: '', detail: '', link: '', form: '', signup: true, files: [] }; }
       if (p.endsWith('questions')) return { id, type: 'rate', q: '' };
       open.add(id); return { id, title: '', kind: '', intro: '', open: false, questions: [{ id: id + 'q', type: 'rate', q: '' }] };
     },
     clean(k, d) {
-      if (k === 'activities') { d.items = d.items.filter(a => a.title.trim() || a.detail.trim() || a.files?.length); if (d.items.some(a => !a.title.trim())) throw new Error('กรอกชื่อกิจกรรมให้ครบ'); if (d.items.some(a => a.link && !safeUrl(a.link))) throw new Error('ลิงก์ต้องขึ้นต้นด้วย https://'); }
       if (k === 'forms') d.items.forEach(f => { f.questions = f.questions.filter(y => y.q.trim()); f.questions.forEach(y => { if (y.type === 'choice') { y.options = [...new Set((y.options || []).map(o => o.trim()).filter(Boolean))]; if (y.options.length < 2) throw new Error('คำถามแบบเลือกตอบต้องมีอย่างน้อย 2 ตัวเลือก'); } }); if (!f.title.trim() || !f.questions.length) throw new Error('แบบประเมินต้องมีชื่อและคำถามอย่างน้อย 1 ข้อ'); });
     },
     // อัปโหลดแล้วใส่ลงช่องที่เลือก
     async upload(el) {
-      const f = el.files[0], p = el.dataset.up, mode = el.dataset.mode; if (!f || uploading.has(p)) return;
+      const f = el.files[0], p = el.dataset.up; if (!f || uploading.has(p)) return;
       const label = el.parentElement.querySelector('span'); uploading.add(p);
       try {
         const url = await Store.upload(f, n => { label.textContent = `กำลังอัปโหลด ${n}%`; });
-        const name = f.name.slice(0, 120);
-        if (mode === 'add') { const a = p.split('.'); let o = x.draft(); while (a.length > 1) o = o[a.shift()]; (o[a[0]] ||= []).push({ name, url }); mark(); }
-        else if (mode === 'media') { x.draft().items.push({ id: uidNew(), type: f.type.startsWith('video') ? 'video' : /\.pptx?$/i.test(name) ? 'slide' : 'doc', title: name.replace(/\.\w+$/, ''), url, note: '' }); mark(); }
-        else set(p, url);
+        set(p, url);
         toast('อัปโหลดแล้ว กดบันทึกเพื่อให้สมาชิกเห็น'); redraw();
       } catch (e) { toast(e.message); label.textContent = 'ลองอัปโหลดอีกครั้ง'; el.value = ''; }
       uploading.delete(p);
@@ -100,8 +88,6 @@ ${f.questions.map((qn, j) => `<div class="qrow"><div class="wr sc" style="grid-t
       mpin(d, el) { confirm2(el, () => guard(async () => { const r = await Store.admin('resetPin', { id: who }); alert('PIN ใหม่ของสมาชิกคนนี้คือ ' + r.pin + '\nแจ้งเจ้าตัว แล้วปิดหน้าต่างนี้'); })); },
       mdel(d, el) { confirm2(el, () => guard(async () => { await Store.admin('deleteMember', { id: who }); who = person = list = dash = null; redraw(); toast('ลบสมาชิกแล้ว'); })); },
       mcsv() { csv('malay-members-' + dayKey() + '.csv', [['ชื่อ–สกุล', 'หน่วยงาน', 'ตำแหน่ง/ชั้นปี', 'เบอร์โทร', 'ลงทะเบียน', 'เข้าล่าสุด', 'ครั้งที่เข้า', 'วันที่เข้าใช้', 'รอบที่ฝึก', 'ครั้งที่สอบ', 'คะแนนสูงสุด (%)', 'กิจกรรมที่เข้าร่วม', 'แบบประเมินที่ส่ง'], ...filtered().map(m => [m.name, m.unit, m.kind, m.phone, fmtDate(m.created_at), fmtDate(m.last_seen), m.logins, m.days, m.practices, m.tests, num(m.best), m.joins, m.forms])]); },
-      mjoins(d) { joinsOf = d.id; joinRows = null; err = ''; redraw(); load(async () => { joinRows = gas() ? (await Store.admin('joins', { ref: d.id })).rows : []; }); },
-      jcsv() { csv('malay-join-' + dayKey() + '.csv', [['ชื่อ–สกุล', 'หน่วยงาน', 'เบอร์โทร', 'ลงชื่อเมื่อ'], ...joinRows.map(r => [r.user.name, r.user.unit, r.user.phone, fmtDate(r.at)])]); },
       fsum(d) { ansForm = d.id; ans = null; err = ''; redraw(); load(async () => { ans = gas() ? (await Store.admin('responses', { form: d.id })).rows : []; }); },
       fcsv() { const f = x.draft().items.find(f => f.id === ansForm); csv('malay-form-' + dayKey() + '.csv', [['ชื่อ–สกุล', 'หน่วยงาน', 'เบอร์โทร', 'ส่งเมื่อ', ...f.questions.map(y => y.q)], ...ans.map(r => [r.user.name, r.user.unit, r.user.phone, fmtDate(r.at), ...f.questions.map(y => r.answers[y.id] ?? '')])]); },
     },

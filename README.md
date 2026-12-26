@@ -11,3 +11,8 @@
 - train.js คำนวณนาทีฝึก คลินิกภาษา ภารกิจ และแบบวัด 100 คะแนน จากรายการใน app_events (log, mission, self, clinic, speak)
 - api/_forms.json คือแบบประเมินตั้งต้น ต้องตรงกับ forms ใน content.json
 - plan.js แสดงกำหนดการรายหน่วยงานจาก schedule.plan
+
+## สื่อและกิจกรรม (sw v19)
+- `media.js` แสดงสื่อและกิจกรรมทั้งสองหน้า, `admin4.js` คือหน้าอัปโหลดและสร้างกิจกรรมในหลังบ้าน (`#backoffice-media`, `#backoffice-activities`)
+- ไฟล์อยู่ในที่เก็บ `app-files` (ไม่เกิน 50 MB ต่อไฟล์) ข้อมูลอยู่ใน `app_content` หมวด `media` และ `activities`
+- `sw.js` ใช้ไฟล์ในเครื่องก่อน ทุกครั้งที่แก้ไฟล์ต้องเปลี่ยนเลข V ไม่เช่นนั้นผู้เรียนจะไม่ได้ของใหม่

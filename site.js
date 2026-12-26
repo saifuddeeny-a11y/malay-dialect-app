@@ -1,7 +1,7 @@
 // หน้าเว็บไซต์สำหรับผู้เรียน (ไม่มีส่วนผู้ดูแลอยู่ในหน้านี้)
 const Site = (() => {
   const { C, site, lessons, words, lines, quickSets, usable, mark, say2, brand, inScope, toast, play, record, stopRec, canRecord, player } = Core;
-  let P = null, run = null, talk = null, tab = {}, pane = {}, hideTh = false, scope = 'all', qset = null, installEvt = null, pushT, active = false, last = '';
+  let P = null, run = null, talk = null, tab = {}, pane = {}, hideTh = false, scope = 'all', qset = null, installEvt = null, pushT, dictT, active = false, last = '', html = '', trail = [], upd = false;
   let chat = { log: [], dlg: null, draft: '', busy: false }, ctl = null;
   const tone = l => 't' + (((+l.order || 1) - 1) % 5 + 5) % 5, idx = l => ((+l.order || 1) - 1) % 5;
   const S = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -28,8 +28,6 @@ const Site = (() => {
   const modes = sc => { const au = words(sc).filter(w => w.audio && usable(w)).length >= 4; return `<div class="modes">${[['talk', 'บทบาทสมมติ', 'สวมบทบาท พูดก่อน แล้วดูเฉลย', 0], ['order', 'เรียงประโยค', 'แตะคำให้เรียงเป็นประโยค', 1], ['cards', 'บัตรคำ', 'คำที่จำไม่ได้จะกลับมาบ่อยขึ้น', 2], ['fill', 'เติมคำ', 'เลือกคำที่หายไปจากประโยค', 3], ['match', 'จับคู่คำ', 'จับคู่คำแปลกับคำมลายูถิ่น', 4], ['choose', 'เลือกคำแปล', 'รู้ผลทันทีทุกข้อ', 0], ...(au ? [['listen', 'ฟังแล้วเลือก', 'ฟังเสียงเจ้าของภาษา', 3]] : [])].map(([k, t, d, c]) => `<button class="mode" data-act="mode" data-id="${k}"><i>${IC[k]}</i><span><h3>${t}</h3><p>${d}</p></span></button>`).join('')}</div>`; };
   const sched = () => C('schedule').items.map(s => `<details><summary>ครั้งที่ ${esc(s.n)} ${esc(s.title)} <span class="meta">${esc(s.date)}</span></summary><dl class="sched">${s.rows.map(r => `<dt>${esc(r.time)}</dt><dd>${esc(r.what)}</dd>`).join('')}</dl></details>`).join('') || '<p class="empty">ยังไม่มีกำหนดการ</p>';
   const nf = () => '<div class="wrap empty"><h1>ไม่พบหน้านี้</h1><p><a href="#home">กลับหน้าแรก</a></p></div>';
-  const ytId = u => (/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/.exec(u) || [])[1];
-  const docIcon = t => ({ ebook: '<svg viewBox="0 0 36 36"><path d="M18 8c-4-3-9-3-14-2v22c5-1 10-1 14 2 4-3 9-3 14-2V6c-5-1-10-1-14 2z" fill="#d3222f"/><path d="M18 8v22" stroke="#fff" stroke-width="2"/></svg>', slide: '<svg viewBox="0 0 36 36"><rect x="3" y="6" width="30" height="20" rx="2" fill="#b3246b"/><path d="M18 26v6M11 32h14" stroke="#b3246b" stroke-width="3"/><path d="M9 20l6-6 5 4 7-7" stroke="#fff" stroke-width="2.500" fill="none"/></svg>', doc: '<svg viewBox="0 0 36 36"><path d="M8 3h14l7 7v23H8z" fill="#f7b92e"/><path d="M13 16h11M13 21h11M13 26h7" stroke="#10262e" stroke-width="2"/></svg>' }[t] || '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="#17773f"/><path d="M13 23l10-10M15 13h8v8" stroke="#fff" stroke-width="3" fill="none"/></svg>');
 
   const ASKS = ['ขอบคุณ พูดว่าอย่างไร', 'ทักทายผู้สูงอายุอย่างไรให้สุภาพ', 'ขอตรวจบัตรประชาชนพูดอย่างไร'];
   const PRAC = [['practice', 'แบบฝึก'], ['test', 'แบบทดสอบ'], ['exam', 'แบบวัด 100 คะแนน']];
@@ -40,9 +38,9 @@ const Site = (() => {
       const ex = T.exam.post.wr != null ? ['หลังเรียน', T.exam.post] : T.exam.pre.wr != null ? ['ก่อนเรียน', T.exam.pre] : null, sv = surveys(T, true);
       return `${s.notice ? `<div class="msgbox">${esc(s.notice)}</div>` : ''}
 ${safeUrl(s.hero) ? `<img src="${esc(s.hero)}" alt="" class="ownpic">` : ''}<div class="brandrow">${brand()}</div>${UI.hero(`${hi}${me ? ' ' + esc(me.name) : ''}`, T.min.toLocaleString(), 'นาทีฝึกสะสม', T.mentor ? `ฝึกกับพี่เลี้ยง ${T.mentor.toLocaleString()} นาที` : esc(s.tagline), [`เป้าหมายหน่วยละ ${Train.goal()} นาที`, p])}
-${UI.tiles([['คำที่จำได้', known('all').length, 'คำ', `จาก ${words().length} คำ`], ['ฝึกต่อเนื่อง', streak(), 'วัน', T.stamps ? `ผ่านแล้ว ${T.stamps} หน่วย` : ''], ['ภารกิจ', T.missions, '/' + T.missionsAll, 'ทำจริงในพื้นที่'], ['แบบวัด 100 คะแนน', ex ? (ex[1].total ?? ex[1].wr) : '–', ex ? '/' + (ex[1].total == null ? 60 : 100) : '', ex ? ex[0] + (ex[1].total == null ? ' รอคะแนนพูด' : '') : 'ยังไม่ได้ทำ']])}
 ${next ? `<a class="card nextc" href="#lesson-${esc(next.id)}"><span class="ic">${next.icon || '📖'}</span><span class="grow"><small>${P.days.length ? 'เรียนต่อ' : 'เริ่มที่นี่'}</small><b>${/^\d/.test(next.code || '') ? esc(no(next)) + ' ' : ''}${esc(next.title)}</b>${UI.pbar(pct(next))}</span><span class="btn small">${P.days.length ? 'เรียนต่อ' : 'เริ่มเรียน'}</span></a>` : ''}
-${Plan.nextCard() ? `<div class="list">${Plan.nextCard()}</div>` : ''}
+${Plan.nextCard() ? `<div class="list">${Plan.nextCard()}</div>` : ''}${Media.strip()}
+${UI.tiles([['คำที่จำได้', known('all').length, 'คำ', `จาก ${words().length} คำ`], ['ฝึกต่อเนื่อง', streak(), 'วัน', T.stamps ? `ผ่านแล้ว ${T.stamps} หน่วย` : ''], ['ภารกิจ', T.missions, '/' + T.missionsAll, 'ทำจริงในพื้นที่'], ['แบบวัด 100 คะแนน', ex ? (ex[1].total ?? ex[1].wr) : '–', ex ? '/' + (ex[1].total == null ? 60 : 100) : '', ex ? ex[0] + (ex[1].total == null ? ' รอคะแนนพูด' : '') : 'ยังไม่ได้ทำ']])}
 <div class="acts4">${[['⚡', 'ใช้ด่วน', '#quick'], ['🎯', 'ฝึกและสอบ', '#practice'], ['🔎', 'ค้นคำศัพท์', '#dictionary'], ['📅', 'กิจกรรมและสื่อ', '#activities']].map(([e, t, u]) => `<a href="${u}"><span>${e}</span>${t}</a>`).join('')}</div>
 ${sv ? `<h2 class="sec">แบบประเมินตนเอง</h2>${sv}` : ''}
 ${g.on ? `<a class="card chatc" href="#chat"><span class="ic">💬</span><span class="grow"><b>ถาม${esc(g.name)}</b><small>ผู้ช่วยฝึกภาษามลายูถิ่น ถามคำแปลหรือซ้อมสนทนา</small></span><span class="go" aria-hidden="true">›</span></a>` : ''}
@@ -89,7 +87,7 @@ ${c.done.length ? `<h2 class="sec">ผ่านแล้ว</h2>${c.done.map(car
       }[p]();
       return `<div class="hero lhero"><div class="k">${esc(no(l))}</div><div class="v2">${esc(l.title)}</div><p class="n">${esc(l.lead || l.sub)}</p>${un ? `<div class="goal"><div class="gt"><span>ฝึกแล้ว ${un.min}/${Train.goal()} นาที · ภารกิจ ${un.m}/${l.missions.length}</span><span>${un.pass ? 'ผ่านหน่วย ✓' : ''}</span></div><div class="bar"><i style="width:${Math.min(100, un.min / Train.goal() * 100)}%"></i></div></div>` : ''}</div>
 ${l.goals?.length ? `<details class="card"><summary>เรียนจบแล้วทำอะไรได้</summary><ul>${l.goals.map(g => `<li>${esc(g)}</li>`).join('')}</ul></details>` : ''}
-<div class="seg" role="group" aria-label="ส่วนของบทเรียน">${panes.map(([k, n]) => `<button data-act="pane" data-id="${esc(id)}" data-i="${k}" aria-pressed="${p === k}">${n}</button>`).join('')}</div>${any && 'wds'.includes(p) ? markNote : ''}${body}`;
+<div class="seg" role="group" aria-label="ส่วนของบทเรียน">${panes.map(([k, n]) => `<button data-act="pane" data-id="${esc(id)}" data-i="${k}" aria-pressed="${p === k}">${n}</button>`).join('')}</div>${any && 'wds'.includes(p) ? markNote : ''}${body}${Media.forLesson(id)}`;
     },
     dialog(id) {
       const l = lessons().find(x => x.dialogs.some(d => d.id === id)); if (!l) return nf();
@@ -131,10 +129,9 @@ ${run.flip ? `${w.audio ? `<div class="acts" style="justify-content:center;margi
 <button class="btn">เริ่มทำแบบทดสอบ</button><p class="meta" style="margin-top:12px">${Store.mode === 'local' ? 'ผลสอบเก็บไว้ในเครื่องนี้' : 'ชื่อ หน่วยงาน และคะแนนจะส่งให้ผู้ดูแลหลักสูตร'}</p></form>
 <div><h2 class="h2">ข้อสอบวัดอะไรบ้าง</h2><p>คำศัพท์สองทาง เติมคำในประโยค เรียงคำเป็นประโยค และมารยาทกับวัฒนธรรมในชุมชน ข้อสอบสุ่มใหม่ทุกครั้ง</p>${best.length ? `<h3 style="margin-top:22px">ผลล่าสุดของคุณ</h3><ul class="review">${best.map(b => `<li><strong>${Math.round(b.score / b.total * 100)}%</strong> (${b.score}/${b.total}) ${b.pass ? 'ผ่าน' : 'ยังไม่ผ่าน'}<br><span class="meta">${esc(fmtDate(b.at))}</span></li>`).join('')}</ul>` : ''}</div></div></div>`;
     },
-    library() {
-      const m = C('media').items, v = m.filter(x => x.type === 'video' && safeUrl(x.url)), o = m.filter(x => x.type !== 'video' && safeUrl(x.url)), pl = '<svg class="pl" viewBox="0 0 66 66"><circle cx="33" cy="33" r="31" fill="#d3222f" stroke="#fff" stroke-width="3"/><path d="M27 21v24l19-12z" fill="#fff"/></svg>';
-      return `<div class="wrap band">${SubTabs('library', ACT_TABS)}<div class="head"><h1>สื่อและเอกสาร</h1></div><h2 class="h2" style="margin-bottom:12px">หนังสือและเอกสาร</h2><ul class="docs">${o.map(doc).join('')}</ul>
-<h2 class="h2" style="margin:36px 0 14px">วิดีโอสนทนา</h2><div class="media">${v.map((x, i) => { const id = ytId(x.url), pic = Art.scene(i) + pl; return `<div class="m t${i % 5}">${Member.isVideo(x.url) ? `<video controls preload="metadata" src="${esc(x.url)}"></video>` : id && Store.mode !== 'claude' ? `<button class="pic" data-act="yt" data-id="${id}" aria-label="เล่น ${esc(x.title)}">${pic}</button>` : `<a class="pic" href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="เปิด ${esc(x.title)}">${pic}</a>`}<div><strong>${esc(x.title)}</strong>${x.note ? `<p class="meta">${esc(x.note)}</p>` : ''}</div></div>`; }).join('') || '<p class="empty">ยังไม่มีวิดีโอ</p>'}</div></div>`;
+    library(one) {
+      const m = Media.list(), k = Object.keys(Media.KIND).filter(k => m.some(x => x.type === k)), f = k.includes(V.lib) ? V.lib : '', a = m.filter(x => !f || x.type === f), hit = m.find(x => x.id === one);
+      return `<div class="wrap band">${SubTabs('library', ACT_TABS)}${hit ? `${Media.grid([hit])}<h2 class="sec">สื่อทั้งหมด</h2>` : ''}<div class="chips" role="group" aria-label="ชนิดสื่อ">${[['', 'ทั้งหมด'], ...k.map(k => [k, Media.KIND[k].join(' ')])].map(([v, t]) => `<button data-act="lib" data-id="${v}" aria-pressed="${f === v}">${t}</button>`).join('')}</div>${a.length ? Media.grid(a.filter(x => x !== hit)) : '<div class="card empty">ยังไม่มีสื่อ</div>'}</div>`;
     },
     schedule: () => Plan.get() ? Plan.page() : sched(), guide: () => Guide.page(), mywords: () => Guide.words(),
     chat() {
@@ -163,7 +160,6 @@ ${l.summary ? `<div class="card"><h2>สรุปท้ายหน่วย</h2
     const f = (C('forms')?.items || []).filter(x => x.open && (!todo || !T.forms.includes(x.id))); if (!f.length || !Member.get()) return '';
     return listOf(f.map(x => { const a = T.forms.includes(x.id); return UI.li(x.id === 'b2post' ? '🏁' : '📝', esc(x.title), a ? 'แตะเพื่อแก้คำตอบ' : x.questions.length + ' ข้อ', a ? '<span class="pill ok">ตอบแล้ว</span>' : '<span class="pill warn">ยังไม่ตอบ</span>', `href="#form-${esc(x.id)}"`, 'a'); }));
   }
-  const doc = x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${docIcon(x.type)}<div><strong>${esc(x.title)}</strong>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div></a></li>`;
   const stage = (i, n, html) => `<div class="wrap"><div class="stage"><div class="prog"><button class="btn small line" data-act="quit">ออก</button><div class="bar"><i style="width:${n ? i / n * 100 : 0}%"></i></div><span class="meta">${Math.min(i + 1, n)}/${n}</span></div>${html}</div></div>`;
   const endScreen = (g, n, t, again) => (run && !run.logged && (run.logged = 1, Member.log('practice', again, { score: g, total: n })), `<div class="wrap"><div class="stage"><div class="score"><h1>${esc(t)}</h1><b>${g}/${n}</b></div><div class="acts" style="justify-content:center"><button class="btn" data-act="mode" data-id="${again}">ฝึกอีกรอบ</button><a class="btn line" href="#practice">เลือกแบบฝึกอื่น</a></div>${run?.log?.length ? `<h3 style="margin-top:30px">ข้อที่ควรทบทวน</h3><ul class="review">${run.log.map(revLi).join('')}</ul>` : ''}</div></div>`);
   const revLi = q => `<li>${q.pic ? q.pic + ' ' : ''}<strong class="say">${esc(q.full || q.key)}</strong><br>${esc(q.why || q.sub || '')}</li>`;
@@ -251,32 +247,34 @@ ${Object.entries(r.parts).map(([k, [a, b]]) => `<div style="margin-bottom:12px">
   }
   /* ---------- เส้นทางและการวาดหน้า ---------- */
   const RUNS = ['cards', 'match', 'order', 'fill', 'listen', 'choose', 'daily'];
-  function route() { const h = location.hash.slice(1) || 'home'; if (h.startsWith('lesson-')) return ['lesson', h.slice(7)]; if (h.startsWith('dialog-')) return ['dialog', h.slice(7)]; if (h === 'install-help') return ['installhelp']; if (h.startsWith('form-')) return ['form', h.slice(5)]; return typeof V[h] === 'function' && !['lesson', 'dialog', 'installhelp', 'form'].includes(h) ? [h] : ['nf']; }
-  const TITLES = { lessons: 'บทเรียน', log: 'บันทึกฝึก', clinic: 'คลินิกภาษา', me: 'ฉัน', quick: 'ใช้ด่วนหน้างาน', practice: 'ฝึกและสอบ', test: 'ฝึกและสอบ', exam: 'ฝึกและสอบ', library: 'สื่อและเอกสาร', activities: 'กิจกรรม', forms: 'แบบประเมิน', form: 'แบบประเมิน', report: 'รายงานของฉัน', dictionary: 'ค้นคำศัพท์', guide: 'คู่มือการเรียน', schedule: 'กำหนดการอบรม', mywords: 'คลังคำของฉัน', installhelp: 'วิธีติดตั้งแอป', cards: 'บัตรคำ', match: 'จับคู่คำ', order: 'เรียงประโยค', fill: 'เติมคำ', listen: 'ฟังแล้วเลือก', choose: 'เลือกคำแปล', daily: 'รอบสั้น', nf: 'ไม่พบหน้านี้' };
+  function route() { const h = location.hash.slice(1) || 'home'; if (h.startsWith('lesson-')) return ['lesson', h.slice(7)]; if (h.startsWith('dialog-')) return ['dialog', h.slice(7)]; if (h === 'install-help') return ['installhelp']; if (h.startsWith('form-')) return ['form', h.slice(5)]; if (h.startsWith('activity-')) return ['activity', h.slice(9)]; if (h.startsWith('library-')) return ['library', h.slice(8)]; return typeof V[h] === 'function' && !['lesson', 'dialog', 'installhelp', 'form', 'activity'].includes(h) ? [h] : ['nf']; }
+  const TITLES = { lessons: 'บทเรียน', log: 'บันทึกฝึก', clinic: 'คลินิกภาษา', me: 'ฉัน', quick: 'ใช้ด่วนหน้างาน', practice: 'ฝึกและสอบ', test: 'ฝึกและสอบ', exam: 'ฝึกและสอบ', library: 'สื่อและเอกสาร', activities: 'กิจกรรม', activity: 'กิจกรรม', forms: 'แบบประเมิน', form: 'แบบประเมิน', report: 'รายงานของฉัน', dictionary: 'ค้นคำศัพท์', guide: 'คู่มือการเรียน', schedule: 'กำหนดการอบรม', mywords: 'คลังคำของฉัน', installhelp: 'วิธีติดตั้งแอป', cards: 'บัตรคำ', match: 'จับคู่คำ', order: 'เรียงประโยค', fill: 'เติมคำ', listen: 'ฟังแล้วเลือก', choose: 'เลือกคำแปล', daily: 'รอบสั้น', nf: 'ไม่พบหน้านี้' };
   // แถบบน: ปุ่มกลับ ชื่อหน้า และบรรทัดเล็ก
   function header(v, a) {
     const l = v === 'lesson' ? lessons().find(x => x.id === a) : v === 'dialog' ? lessons().find(x => x.dialogs.some(d => d.id === a)) : null, m = Member.get(), root = ['home', 'lessons', 'log', 'clinic', 'me'].includes(v);
     $('#ttl').textContent = v === 'home' ? site().title : v === 'chat' ? Bot.cfg().name : v === 'dialog' && l ? l.dialogs.find(d => d.id === a).title : l ? l.title : TITLES[v] || '';
     $('#sub').textContent = v === 'dialog' && l ? no(l) + ' ' + l.title : l ? (l.book === 2 ? 'เล่ม 2 ระดับกลาง' : 'เล่ม 1 พื้นฐาน') : m ? [m.name, m.unit].filter(Boolean).join(' · ') : site().org;
-    const b = $('#back'); b.hidden = root; b.href = v === 'dialog' && l ? '#lesson-' + l.id : v === 'lesson' ? '#lessons' : v === 'form' ? '#forms' : RUNS.includes(v) ? '#practice' : ['activities', 'library', 'forms', 'report', 'installhelp', 'guide', 'mywords', 'schedule'].includes(v) ? '#me' : '#home';
+    const b = $('#back'); b.hidden = root; b.href = v === 'dialog' && l ? '#lesson-' + l.id : v === 'lesson' ? '#lessons' : v === 'form' ? '#forms' : v === 'activity' ? '#activities' : RUNS.includes(v) ? '#practice' : ['activities', 'library', 'forms', 'report', 'installhelp', 'guide', 'mywords', 'schedule'].includes(v) ? '#me' : '#home';
   }
-  function draw() {
+  function draw(soft) {
     const [v, a] = route(), h = v + (a || ''), fresh = h !== last, f = document.activeElement?.closest?.('#view [data-act]')?.dataset; if (fresh && last && RUNS.includes(run?.kind) && run.kind !== v) run = null; if (fresh) $('#show').close();
     if (fresh) Member.view(v, a);
-    $('#view').innerHTML = v === 'nf' ? nf() : V[v](a); const s = site(); Member.gate();
-    const nav = { lesson: 'lessons', dialog: 'lessons', quick: 'lessons', dictionary: 'lessons', practice: 'lessons', test: 'lessons', exam: 'lessons', activities: 'me', library: 'me', forms: 'me', form: 'me', report: 'me', installhelp: 'me', guide: 'me', mywords: 'me', schedule: 'me' }[v] || (RUNS.includes(v) ? 'lessons' : v); header(v, a); $$('.nav a').forEach(x => x.getAttribute('href') === '#' + nav ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
-    if (v === 'dictionary') dict(); if (v === 'chat' && Bot.cfg().on) clog(chat.log.length > 0); const bot = Bot.cfg(); $$('.botlink').forEach(x => { x.hidden = !bot.on || ['chat', 'form'].includes(v) || RUNS.includes(v) || (['test', 'exam'].includes(v) && !!run); x.title = 'ถาม' + bot.name; x.setAttribute('aria-label', x.title); });
-    if (fresh) { if (last) { scrollTo({ top: 0, behavior: 'instant' }); $('#view').focus({ preventScroll: true }); const m = $('#view'); m.classList.remove('enter'); void m.offsetWidth; m.classList.add('enter'); } last = h; }
+    const out = v === 'nf' ? nf() : V[v](a); Member.gate();
+    if (soft && !fresh && out === html) return header(v, a); // ข้อมูลเหมือนเดิม ไม่ต้องวาดใหม่ หน้าจึงไม่กระพริบ
+    const from = scrollY, back = fresh && trail.at(-2)?.h === h; html = out; $('#view').innerHTML = out;
+    const nav = { lesson: 'lessons', dialog: 'lessons', quick: 'lessons', dictionary: 'lessons', practice: 'lessons', test: 'lessons', exam: 'lessons', activities: 'me', activity: 'me', library: 'me', forms: 'me', form: 'me', report: 'me', installhelp: 'me', guide: 'me', mywords: 'me', schedule: 'me' }[v] || (RUNS.includes(v) ? 'lessons' : v); header(v, a); $$('.nav a').forEach(x => x.getAttribute('href') === '#' + nav ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
+    if (v === 'dictionary') dict(); if (v === 'chat' && Bot.cfg().on) clog(chat.log.length > 0); const bot = Bot.cfg(); $$('.botlink').forEach(x => { x.hidden = !bot.on || ['home', 'chat', 'form'].includes(v) || RUNS.includes(v) || (['test', 'exam'].includes(v) && !!run); x.title = 'ถาม' + bot.name; x.setAttribute('aria-label', x.title); });
+    if (fresh) { if (last) { if (back) trail.pop(); else { if (trail.length) trail.at(-1).y = from; trail = [...trail, { h, y: 0 }].slice(-30); } scrollTo({ top: back ? trail.at(-1).y : 0, behavior: 'instant' }); $('#view').focus({ preventScroll: true }); } else trail = [{ h, y: 0 }]; last = h; }
     else if (f) ($(`#view [data-act="${f.act}"]${f.i ? `[data-i="${f.i}"]` : ''}${f.id ? `[data-id="${f.id}"]` : ''}:not(:disabled)`) || $('#view [data-act="next"], #view [data-act="check"]:not(:disabled), #view .bank button, #view .opts button:not(:disabled)'))?.focus({ preventScroll: true });
   }
-  const still = () => { const y = scrollY; draw(); scrollTo(0, y); };
+  const still = soft => { const y = scrollY; draw(soft); if (scrollY !== y) scrollTo({ top: y, behavior: 'instant' }); };
   // ค้นได้แม้ไม่พิมพ์จุดใต้อักษร ขีดเส้นใต้ หรืออัญประกาศ
   const flat = t => t.toLowerCase().replace(/[\u0331\u0303\u0e3a'’]/g, '');
   function dict() {
-    const q = flat(V.dq || '').trim(); let r = words().filter(w => (!q || flat(w.th + ' ' + w.ml + ' ' + (w.note || '')).includes(q)) && (!V.dfav || P.fav.includes(w.id)));
+    V.dn ||= 60; const q = flat(V.dq || '').trim(); let r = words().filter(w => (!q || flat(w.th + ' ' + w.ml + ' ' + (w.note || '')).includes(q)) && (!V.dfav || P.fav.includes(w.id)));
     const ln = q ? lines().filter(x => flat(x.th + ' ' + x.ml).includes(q)).slice(0, 30) : [];
     const my = V.dfav ? [] : Guide.list().filter(e => q && flat([e.meta?.ml, e.meta?.th, e.meta?.ex].join(' ')).includes(q));
-    $('#dres').innerHTML = r.length + ln.length + my.length ? `${my.length ? `<h2 style="margin:0 0 8px">คลังคำของฉัน</h2><ul class="words">${my.map(Guide.wordRow).join('')}</ul>` : ''}${r.length + ln.length ? `<p class="meta" style="margin-top:14px">พบ ${r.length} คำ${ln.length ? ' และ ' + ln.length + ' ประโยค' : ''}</p>` : ''}<ul class="words">${r.map(wordLi).join('')}</ul>${ln.length ? `<h2 style="margin:28px 0 8px">ในบทสนทนา</h2><ul class="words">${ln.map(x => `<li><div class="t"><div class="ml">${say2(x.ml)}${mark(x)}</div><div class="th">${esc(x.th)}</div><small>${esc(x.dialog)}</small></div></li>`).join('')}</ul>` : ''}` : `<p class="empty">${V.dfav && !q ? 'ยังไม่มีคำโปรด แตะรูปดาวข้างคำศัพท์เพื่อเก็บไว้ที่นี่' : 'ไม่พบคำนี้ ลองพิมพ์ให้สั้นลง'}</p>`;
+    $('#dres').innerHTML = r.length + ln.length + my.length ? `${my.length ? `<h2 style="margin:0 0 8px">คลังคำของฉัน</h2><ul class="words">${my.map(Guide.wordRow).join('')}</ul>` : ''}${r.length + ln.length ? `<p class="meta" style="margin-top:14px">พบ ${r.length} คำ${ln.length ? ' และ ' + ln.length + ' ประโยค' : ''}</p>` : ''}<ul class="words">${r.slice(0, V.dn).map(wordLi).join('')}</ul>${r.length > V.dn ? `<button class="btn line block more" data-act="dmore">แสดงเพิ่ม (เหลือ ${r.length - V.dn} คำ)</button>` : ''}${ln.length ? `<h2 style="margin:28px 0 8px">ในบทสนทนา</h2><ul class="words">${ln.map(x => `<li><div class="t"><div class="ml">${say2(x.ml)}${mark(x)}</div><div class="th">${esc(x.th)}</div><small>${esc(x.dialog)}</small></div></li>`).join('')}</ul>` : ''}` : `<p class="empty">${V.dfav && !q ? 'ยังไม่มีคำโปรด แตะรูปดาวข้างคำศัพท์เพื่อเก็บไว้ที่นี่' : 'ไม่พบคำนี้ ลองพิมพ์ให้สั้นลง'}</p>`;
   }
   const go = h => { if (location.hash === '#' + h) draw(); else location.hash = h; };
 
@@ -312,27 +310,33 @@ ${Object.entries(r.parts).map(([k, [a, b]]) => `<div style="margin-bottom:12px">
     check() { const q = run.q[run.i]; const t = q.pick.map(i => q.toks[i]).join(' '); answer(t === q.key || !!q.alt?.includes(t)); }, opt(d) { const q = run.q[run.i]; answer(q.options[+d.i] === q.key, +d.i); }, next() { run.i++; draw(); scrollTo(0, 0); },
     quit() { const k = run?.kind; run = null; go(['test', 'exam'].includes(k) ? k : 'practice'); }, retest() { run = null; draw(); scrollTo(0, 0); },
     big() { const b = !document.documentElement.classList.contains('big'); document.documentElement.classList.toggle('big', b); LS.set('big', b); toast(b ? 'ขยายตัวอักษรแล้ว' : 'กลับเป็นขนาดปกติ'); },
-    yt(d, el) { const f = document.createElement('iframe'); f.src = 'https://www.youtube-nocookie.com/embed/' + d.id + '?autoplay=1'; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.title = el.getAttribute('aria-label'); el.replaceWith(f); },
+    mplay(d, el) { Member.log('open', Media.items('media').find(x => x.id === d.id)?.title || d.id); Media.open(d.id, el); }, zoom(d) { Media.zoom(d.u, d.t); }, lib(d) { V.lib = d.id; still(); }, dmore() { V.dn += 120; dict(); },
+    actgo(d) { scope = d.l; A.mode(d); },
   };
   let wired = false;
   function wire() {
-    if (wired) return; wired = true; Object.assign(V, Member.pages); Object.assign(A, Member.acts); Member.onDraw(() => active && !$('#view form[data-dirty]') && still()); Train.onDraw(() => active && !['form', 'chat'].includes(route()[0]) && !RUNS.includes(run?.kind) && !['test', 'exam'].includes(run?.kind) && !$('#view form[data-dirty]') && !document.activeElement?.closest('#view form') && still()); Member.visit(); P = { ...blankP(), ...LS.get('progress', {}) };
+    if (wired) return; wired = true; Object.assign(V, Member.pages); Object.assign(A, Member.acts); Member.onDraw(() => active && !$('#view form[data-dirty]') && still(true)); Train.onDraw(() => active && !['form', 'chat'].includes(route()[0]) && !RUNS.includes(run?.kind) && !['test', 'exam'].includes(run?.kind) && !$('#view form[data-dirty]') && !document.activeElement?.closest('#view form') && still(true)); Member.visit(); P = { ...blankP(), ...LS.get('progress', {}) };
     const on = (t, f) => document.addEventListener(t, e => active && f(e));
     on('click', e => { const el = e.target.closest('[data-act]'); if (el) return A[el.dataset.act]?.(el.dataset, el, e); e.target.closest('.hide-th .words li')?.classList.toggle('show'); });
     on('keydown', e => { if (e.target.id === 'cq' && e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('#cf').requestSubmit(); } });
-    on('input', e => { const fm = e.target.closest('#mform, #selff'); if (fm) fm.dataset.dirty = 1; if (e.target.id === 'cq') chat.draft = e.target.value; if (e.target.id === 'dq') { V.dq = e.target.value; dict(); } });
+    on('input', e => { const fm = e.target.closest('#mform, #selff'); if (fm) fm.dataset.dirty = 1; if (e.target.id === 'cq') chat.draft = e.target.value; if (e.target.id === 'dq') { V.dq = e.target.value; V.dn = 60; clearTimeout(dictT); dictT = setTimeout(() => $('#dres') && dict(), 120); } });
     on('change', e => { if (e.target.id === 'cdlg' && e.target.value) return A.cplay({ id: e.target.value }); if (e.target.id === 'hide') { hideTh = e.target.checked; $('#wl').classList.toggle('hide-th', hideTh); } if (e.target.id === 'dfav') { V.dfav = e.target.checked; dict(); } });
     on('submit', e => { e.preventDefault(); if (e.target.id === 'selff') { const v = new FormData(e.target), l = lessons().find(x => x.id === e.target.dataset.id); Train.add('self', l.id, { s: l.self.map((_, i) => +v.get('s' + i)) }); still(); toast('บันทึกผลตรวจแล้ว'); return; } if (e.target.id === 'cf') { if (chat.busy) return ctl?.abort(); const t = $('#cq').value; $('#cq').value = ''; return say(t); } if (e.target.id === 'hf') { V.dq = $('#hq').value; V.dfav = false; return go('dictionary'); } if (e.target.id !== 'tf') return; P.me = { name: $('#tname').value.trim(), unit: $('#tunit').value }; if (!P.me.name) return toast('กรอกชื่อก่อนเริ่มสอบ'); const sc = $('#tscope').value; saveP(); run = { kind: 'test', scope: sc, q: makeTest(sc, site().quizN), i: 0, score: 0, log: [], t0: Date.now() }; draw(); scrollTo(0, 0); });
     if (Store.mode === 'claude') return;
     const net = () => { $('#net').hidden = navigator.onLine; if (navigator.onLine) Store.flush(); }; addEventListener('online', net); addEventListener('offline', net); net();
     addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('#install').hidden = false; }); addEventListener('appinstalled', () => { $('#install').hidden = true; toast('ติดตั้งแอปแล้ว'); });
     $('#install').onclick = async () => { installEvt?.prompt(); await installEvt?.userChoice; installEvt = null; $('#install').hidden = true; };
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      const had = navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').catch(() => {});
+      navigator.serviceWorker.addEventListener('controllerchange', () => { upd = !!had; }); // มีรุ่นใหม่: โหลดใหม่ตอนกลับหน้าแรก ไม่ขัดจังหวะการเรียน
+    }
+    // ปุ่มผู้ช่วยหลบเองเมื่อเลื่อนลง จะได้ไม่บังเนื้อหา
+    let y0 = 0; addEventListener('scroll', () => { const y = scrollY; if (Math.abs(y - y0) < 12) return; document.body.classList.toggle('down', y > y0 && y > 80); y0 = y; }, { passive: true }); history.scrollRestoration = 'manual';
   }
   return {
     show() { wire(); active = true; $('#site').hidden = false; document.documentElement.classList.toggle('big', LS.get('big', false)); $('#css-site').disabled = false; document.title = site().title; last = ''; draw(); }, hide() { active = false; $('#show').close(); $('#site').hidden = true; $('#css-site').disabled = true; },
-    route() { stopRec(); draw(); }, snap: () => ({ run, chat: chat.busy ? undefined : chat }), restore(d) { if (d?.run) run = d.run; if (d?.chat) chat = structuredClone(d.chat); },
-    onContent() { const [v] = route(); if (!(v === 'chat' && chat.log.length) && !RUNS.includes(v) && !(['test', 'exam'].includes(v) && run) && !document.activeElement?.matches('input,textarea,select')) still(); },
+    route() { if (upd && !run && route()[0] === 'home') return location.reload(); stopRec(); draw(); }, snap: () => ({ run, chat: chat.busy ? undefined : chat }), restore(d) { if (d?.run) run = d.run; if (d?.chat) chat = structuredClone(d.chat); },
+    onContent() { const [v] = route(); if (!(v === 'chat' && chat.log.length) && !RUNS.includes(v) && !(['test', 'exam'].includes(v) && run) && !document.activeElement?.matches('input,textarea,select')) still(true); },
     async onReady() { const r = await Store.pullProgress(); if (r && r.at > P.at) { P = { ...blankP(), ...structuredClone(r) }; LS.set('progress', P); if (active && route()[0] === 'home') still(); } }, makeTest,
   };
 })();

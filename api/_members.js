@@ -108,7 +108,13 @@ module.exports = ({ db, eq, hit, peek, bad, env }) => {
     return { ok: true, pin };
   }
   const responses = async b => ({ ok: true, rows: await db('app_responses?select=answers,at,user:app_users(name,unit,phone)&form_id=' + eq(clip(b.form, 40)) + '&order=at.desc&limit=1000') });
-  const joins = async b => ({ ok: true, rows: await db('app_events?select=at,user:app_users(id,name,unit,phone)&type=eq.join&ref=' + eq(clip(b.ref, 80)) + '&order=at.asc&limit=1000') });
+  // ผู้ที่ลงชื่อ (rows) และผู้ที่กดทำเสร็จแล้ว (done) ของกิจกรรมหนึ่งรายการ
+  const joins = async b => {
+    const ref = clip(b.ref, 70), q = (type, r) => db('app_events?select=at,meta,user:app_users(id,name,unit,phone)&type=eq.' + type + '&ref=' + eq(r) + '&order=at.asc&limit=1000');
+    const [rows, marks] = await Promise.all([q('join', ref), q('mission', 'act:' + ref)]), done = new Map();
+    marks.forEach(m => { if (!m.user) return; if (m.meta && m.meta.off) done.delete(m.user.id); else done.set(m.user.id, m); });
+    return { ok: true, rows, done: [...done.values()] };
+  };
 
   /* ---------- ภาพรวมการฝึกของทุกคน และรายการที่ผู้ดูแลบันทึก ---------- */
   async function cohort() {
@@ -145,8 +151,16 @@ module.exports = ({ db, eq, hit, peek, bad, env }) => {
     if (!r.ok || !j.url) { console.error('Storage', r.status, j.message || ''); return bad('ที่เก็บไฟล์ไม่ตอบ (' + r.status + ')'); }
     return { ok: true, put: base + '/storage/v1' + j.url, url: base + '/storage/v1/object/public/' + path };
   }
+  // ลบไฟล์ที่เคยอัปโหลด เฉพาะไฟล์ในที่เก็บของแอปนี้
+  async function deleteFile(b) {
+    const base = env('SUPABASE_URL').replace(/\/+$/, ''), key = env('SUPABASE_SECRET_KEY'), pre = base + '/storage/v1/object/public/app-files/', u = String(b.url || '');
+    const path = u.startsWith(pre) ? u.slice(pre.length) : ''; if (!/^\d{4}-\d{2}\/[0-9a-f]{18}\.[a-z0-9]{2,5}$/.test(path)) return { ok: true, skipped: true };
+    const r = await fetch(base + '/storage/v1/object/app-files', { method: 'DELETE', headers: { apikey: key, 'Content-Type': 'application/json', ...(key.startsWith('eyJ') && { Authorization: 'Bearer ' + key }) }, body: JSON.stringify({ prefixes: [path] }) });
+    if (!r.ok) { console.error('Storage delete', r.status); return bad('ลบไฟล์ในที่เก็บไม่สำเร็จ'); }
+    return { ok: true };
+  }
   return {
     open: { register, memberLogin, memberLogout, log, me, respond, train, trainDelete },
-    admin: { dashboard, members, member, deleteMember, resetPin, responses, joins, uploadUrl, cohort, addEvent: addEventFor, deleteEvent },
+    admin: { dashboard, members, member, deleteMember, resetPin, responses, joins, uploadUrl, deleteFile, cohort, addEvent: addEventFor, deleteEvent },
   };
 };

@@ -23,10 +23,12 @@ const Core = (() => {
   let base = {}, over = {}, ready = false;
   const C = k => over[k] ?? base[k];
   const site = () => ({ ...base.site, ...C('site') });
-  const lessons = () => [...new Set([...Object.keys(base), ...Object.keys(over)])].filter(k => k.startsWith('lesson-')).map(C).filter(l => l && !l.deleted).sort((a, b) => a.order - b.order);
+  // จำผลไว้จนกว่าเนื้อหาจะเปลี่ยน จะได้ไม่คำนวณซ้ำทุกครั้งที่วาดหน้า
+  let memo = {}, mb, mo; const once = (k, f) => { if (mb !== base || mo !== over) { memo = {}; mb = base; mo = over; } return memo[k] ??= f(); };
+  const lessons = () => once('l', () => [...new Set([...Object.keys(base), ...Object.keys(over)])].filter(k => k.startsWith('lesson-')).map(C).filter(l => l && !l.deleted).sort((a, b) => a.order - b.order));
   const inScope = (l, sc) => sc === 'all' || l.id === sc || (sc === 'b2' && l.book === 2);
-  const words = (sc = 'all') => lessons().filter(l => inScope(l, sc)).flatMap(l => l.sets.flatMap(s => s.words.map(w => ({ ...w, lesson: l.id, set: s.title }))));
-  const lines = (sc = 'all') => lessons().filter(l => inScope(l, sc)).flatMap(l => l.dialogs.flatMap(d => d.lines.map(x => ({ ...x, lesson: l.id, dialog: d.title }))));
+  const words = (sc = 'all') => once('w' + sc, () => lessons().filter(l => inScope(l, sc)).flatMap(l => l.sets.flatMap(s => s.words.map(w => ({ ...w, lesson: l.id, set: s.title })))));
+  const lines = (sc = 'all') => once('n' + sc, () => lessons().filter(l => inScope(l, sc)).flatMap(l => l.dialogs.flatMap(d => d.lines.map(x => ({ ...x, lesson: l.id, dialog: d.title })))));
   // หมวดที่ขึ้นหน้า "ใช้ด่วน" ผู้ดูแลเปิดปิดเองได้ ค่าตั้งต้นคือหมวดคำสั่งและคำถามหลัก
   const QUICK = ['b2em1', 'b2em2', 'b2em3', 'b2em4', 'b2u5s2', 'b2u4s2', 'b2u0s7', 'u5s4', 'u2s4', 'u4s1', 'u5s3', 'u1s2'];
   // คำที่คู่มือทำเครื่องหมาย ◆ หรือ ○ ไว้ ใช้เรียนได้ แต่ต้องแสดงว่ารอเจ้าของภาษายืนยัน ส่วนคำที่ติ๊กควรตรวจโดยไม่มีเครื่องหมาย จะไม่นำไปออกโจทย์
@@ -39,7 +41,7 @@ const Core = (() => {
   // ไม่ให้เบราว์เซอร์ตัดคำมลายูกลางคำเมื่อขึ้นบรรทัดใหม่
   const say2 = t => esc(t).split(' ').map(w => w && `<span class="w">${w}</span>`).join(' ');
   // ชื่อแอปสามมิติ ถ้าผู้ดูแลเปลี่ยนชื่อเว็บจะแสดงเป็นตัวอักษรธรรมดา
-  const brand = () => site().title === 'Melayu Thin' ? '<img class="brand3d" src="icons/mt-name.png" alt="Melayu Thin" width="760" height="400">' : esc(site().title);
+  const brand = () => site().title === 'Melayu Thin' ? '<img class="brand3d" src="icons/mt-name.webp" decoding="sync" alt="Melayu Thin" width="760" height="400">' : esc(site().title);
   let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3200); }
   const player = new Audio();
   async function play(id) { try { player.src = await Store.getAudio(id); await player.play(); } catch (e) { toast(e.message?.startsWith('ไม่พบ') ? e.message : 'เล่นเสียงไม่ได้'); } }
