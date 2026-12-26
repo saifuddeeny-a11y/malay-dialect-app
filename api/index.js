@@ -138,7 +138,7 @@ async function callAI(sys, turns) {
   } else {
     const body = { systemInstruction: { parts: [{ text: sys }] }, contents: turns.map(t => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [...(t.audio ? [{ inlineData: { mimeType: 'audio/wav', data: t.audio } }] : []), { text: t.content }] })), generationConfig: { maxOutputTokens: 4000, thinkingConfig: { thinkingLevel: 'low' } } };
     // เริ่มจากรุ่นที่แปลดีที่สุด ถ้า 4 วินาทียังไม่ตอบหรือรุ่นนั้นขัดข้อง ให้ถามรุ่นถัดไปควบคู่กัน ใช้คำตอบที่มาก่อน
-    const models = [...new Set([i.model, ...SPARE])], ask = async m => {
+    const models = [...new Set(turns.some(t => t.audio) ? ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', i.model, ...SPARE] : [i.model, ...SPARE])] /* เสียงใช้รุ่นที่ตอบไวก่อน เพื่อให้โต้ตอบทัน */, ask = async m => {
       const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', go = b => post(url, { 'x-goog-api-key': key }, b, 20000).catch(e => ({ code: 504, j: { error: { message: e.name } } }));
       let x = await go(body); if (x.code === 400) x = await go({ ...body, generationConfig: { maxOutputTokens: 4000 } });
       if (x.code !== 200) console.error('AI', m, x.code, (x.j.error && x.j.error.message) || ''); return x;
