@@ -40,7 +40,11 @@ ${dash.views.length ? `<h3 style="margin-top:18px">เนื้อหาที�
   function summary(f) {
     if (!ans) return wait();
     if (!ans.length) return '<p class="empty">ยังไม่มีคำตอบ</p>';
-    return `<p>ผู้ตอบ ${ans.length} คน <button type="button" class="btn small line" data-act="fcsv">ดาวน์โหลดคำตอบ CSV</button></p>${f.questions.map((qn, i) => { const v = ans.map(r => r.answers[qn.id]).filter(v => v !== undefined && v !== ''); let body;
+    // ค่าเฉลี่ยรายด้านและภาพรวม แปลผลตามเกณฑ์มาตราส่วน 5 ระดับ
+    const secs = []; f.questions.forEach(y => { if (y.sec || !secs.length) secs.push({ t: y.sec || 'ภาพรวม', q: [] }); if (y.type === 'rate') secs.at(-1).q.push(y.id); });
+    const per = ids => ans.map(r => ids.map(k => r.answers[k]).filter(Number.isFinite)).filter(a => a.length).map(a => Stats.mean(a)), lv = m => m >= 4.51 ? 'มากที่สุด' : m >= 3.51 ? 'มาก' : m >= 2.51 ? 'ปานกลาง' : m >= 1.51 ? 'น้อย' : 'น้อยที่สุด', row = (t, a, b) => a.length ? `<tr><td>${b ? `<b>${esc(t)}</b>` : esc(t)}</td><td>${Stats.mean(a).toFixed(2)}</td><td>${(Stats.sd(a) ?? 0).toFixed(2)}</td><td>${f.kind === 'ความพึงพอใจ' ? lv(Stats.mean(a)) : ''}</td></tr>` : '';
+    const rated = secs.filter(y => y.q.length), sumT = f.questions.some(y => y.sec) && rated.length ? `<div class="tbl"><table class="tb"><thead><tr><th>ด้าน</th><th>ค่าเฉลี่ย</th><th>S.D.</th><th>ระดับ</th></tr></thead><tbody>${rated.map(y => row(y.t, per(y.q))).join('')}${row('ภาพรวม', per(rated.flatMap(y => y.q)), 1)}</tbody></table></div>` : '';
+    return `<p>ผู้ตอบ ${ans.length} คน <button type="button" class="btn small line" data-act="fcsv">ดาวน์โหลดคำตอบ CSV</button></p>${sumT}${f.questions.map((qn, i) => { const v = ans.map(r => r.answers[qn.id]).filter(v => v !== undefined && v !== ''); let body;
       if (qn.type === 'rate') { const n = v.length, m = n ? v.reduce((a, b) => a + b, 0) / n : 0, sd = n > 1 ? Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / (n - 1)) : 0; body = n ? `<p class="meta">ค่าเฉลี่ย ${m.toFixed(2)} ส่วนเบี่ยงเบนมาตรฐาน ${sd.toFixed(2)} (n = ${n})</p><div class="bar v"><i style="width:${m / 5 * 100}%"></i></div>` : '<p class="meta">ยังไม่มีคำตอบ</p>'; }
       else if (qn.type === 'choice') body = `<ul class="plain">${qn.options.map(o => `<li><span>${esc(o)}</span><span>${v.filter(y => y === o).length} คน</span></li>`).join('')}</ul>`;
       else body = `<ul class="plain log">${v.map(t => `<li><span>${esc(t)}</span></li>`).join('') || '<li>ไม่มี</li>'}</ul>`;

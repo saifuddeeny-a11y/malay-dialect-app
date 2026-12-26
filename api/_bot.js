@@ -69,7 +69,7 @@ const Bot = (() => {
   }
 
   const LAB = { ok: 'มีในบทเรียน', chk: 'รอเจ้าของภาษาตรวจ', mix: 'ประกอบจากคำในบทเรียน ยังไม่มีผู้ตรวจ', new: 'ไม่พบในบทเรียน ควรถามเจ้าของภาษา' };
-  function chip(ml, ctx) { const v = verify(ml), a = v.x?.audio; return `<span class="mlc ${v.s}"><button data-act="showml" data-ml="${esc(ml)}" data-th="${esc(v.x?.th || '')}" title="แตะเพื่อขยาย">${esc(ml)}</button>${a ? btn('play', 'play', 'ฟังเสียง', `data-id="${esc(a)}"`) : ''}<small>${LAB[v.s]}</small></span>`; }
+  function chip(ml, ctx) { const v = verify(ml), a = v.x?.audio; return `<span class="mlc ${v.s}"><button data-act="showml" data-ml="${esc(ml)}" data-th="${esc(v.x?.th || '')}" title="แตะเพื่อขยาย">${esc(ml)}</button>${a ? btn('play', 'play', 'ฟังเสียง', `data-id="${esc(a)}"`) : btn('vsay', 'play', 'ฟังเสียงสังเคราะห์', `data-ml="${esc(ml)}"`)}<small>${LAB[v.s]}</small></span>`; }
   function html(t) {
     t = t.replace(/\{\{[^}]*$/, m => m.slice(2)).replace(/\*\*|__|^#+\s*/gm, '');
     const inl = s => s.split(/(\{\{.+?\}\})/).map(p => p.startsWith('{{') ? chip(p.slice(2, -2).trim()) : esc(p)).join('');

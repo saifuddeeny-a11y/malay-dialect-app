@@ -5,6 +5,7 @@ const Report = (() => {
     const [k, id] = String(ref).split(':');
     if (k === 'lesson') return 'บทเรียน ' + (Core.lessons().find(l => l.id === id)?.title || id);
     if (k === 'dialog') return 'บทสนทนา ' + (Core.lessons().flatMap(l => l.dialogs).find(d => d.id === id)?.title || id);
+    if (k === 'voice') return 'สนทนาด้วยเสียง ' + (Core.lessons().flatMap(l => l.dialogs).find(d => d.id === id)?.title || '');
     if (k === 'activity') return 'กิจกรรม ' + activity(id);
     if (k === 'form') return (Core.C('forms')?.items || []).find(f => f.id === id)?.title || 'แบบประเมิน';
     return { log: 'บันทึกฝึก', clinic: 'คลินิกภาษา', exam: 'แบบวัด 100 คะแนน', report: 'รายงานของฉัน', [Train.EXAM]: 'แบบวัด 100 คะแนน' }[k] || KIND[k] || ref;
