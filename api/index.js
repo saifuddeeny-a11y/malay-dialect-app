@@ -127,18 +127,24 @@ async function chat(b) {
   if (b.dialog && b.dialog.lines) sys += '\n\n<บทสนทนา หัวข้อ="' + clip(b.dialog.title, 100) + '">\n' + b.dialog.lines.slice(0, 30).map(l => clip(l.r === 'A' ? b.dialog.a : b.dialog.b, 40) + ': ' + clip(l.ml, 250) + ' = ' + clip(l.th, 250)).join('\n') + '\n</บทสนทนา>';
   return callAI(sys, turns);
 }
+const SPARE = ['gemini-3.6-flash', 'gemini-3.5-flash-lite'];
 async function callAI(sys, turns) {
   const i = aiInfo(), key = aiKey();
-  const post = async (url, head, body) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...head }, body: JSON.stringify(body), signal: AbortSignal.timeout(45000) }); return { code: r.status, j: await r.json().catch(() => ({})) }; };
+  const post = async (url, head, body, ms = 45000) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...head }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) }); return { code: r.status, j: await r.json().catch(() => ({})) }; };
   let r, text = '';
   if (i.claude) {
     r = await post('https://api.anthropic.com/v1/messages', { 'x-api-key': key, 'anthropic-version': '2023-06-01' }, { model: i.model, max_tokens: 2000, system: sys, messages: turns });
     if (r.code === 200) text = (r.j.content || []).filter(p => p.type === 'text').map(p => p.text).join('');
   } else {
     const body = { systemInstruction: { parts: [{ text: sys }] }, contents: turns.map(t => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })), generationConfig: { maxOutputTokens: 4000, thinkingConfig: { thinkingLevel: 'low' } } };
-    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(i.model) + ':generateContent';
-    r = await post(url, { 'x-goog-api-key': key }, body);
-    if (r.code === 400) { delete body.generationConfig.thinkingConfig; r = await post(url, { 'x-goog-api-key': key }, body); }
+    // รุ่นหลักคนใช้แน่น โควตาเต็ม หรือช้าเกินไป ให้ลองรุ่นสำรองก่อนแจ้งว่าขัดข้อง
+    for (const m of [...new Set([i.model, ...SPARE])]) {
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', b = { ...body };
+      const go = () => post(url, { 'x-goog-api-key': key }, b, 14000).catch(e => ({ code: 504, j: { error: { message: e.name } } }));
+      r = await go(); if (r.code === 400) { b.generationConfig = { maxOutputTokens: 4000 }; r = await go(); }
+      if (![404, 429, 500, 503, 504].includes(r.code)) break;
+      console.error('AI', m, r.code, (r.j.error && r.j.error.message) || '');
+    }
     if (r.code === 200) { const c = (r.j.candidates || [])[0]; text = ((c && c.content && c.content.parts) || []).filter(p => p.text && !p.thought).map(p => p.text).join(''); }
   }
   if (text.trim()) return { ok: true, text: text.trim().slice(0, 4000) };
