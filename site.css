@@ -53,3 +53,5 @@ body.gated{overflow:hidden}#gate{position:fixed;inset:0;z-index:60;overflow-y:au
 @media(max-width:350px){.acts4{grid-template-columns:repeat(2,1fr)}.nextc .btn{display:none}.top .in{padding-inline:12px}main{padding-inline:12px}}
 @media(max-width:899px){.top .in,main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}}
 @media(max-height:480px){.brandrow .brand3d{max-width:150px}}
+.trf .trow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+.msg.you{scroll-margin-top:80px}
