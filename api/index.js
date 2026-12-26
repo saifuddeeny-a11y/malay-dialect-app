@@ -98,7 +98,8 @@ async function password(b) {
 }
 
 /* ---------- ผู้ช่วย AI ---------- */
-const aiInfo = () => { const c = env('AI_KEY').startsWith('sk-ant-'); return { claude: c, provider: c ? 'Claude' : 'Gemini', model: env('AI_MODEL') || (c ? 'claude-haiku-5-5' : 'gemini-3.8-flash') }; };
+const aiKey = () => env('AI_KEY') || env('AI_Key') || env('ai_key'); // ชื่อตัวแปรแยกตัวพิมพ์เล็กใหญ่ รับไว้ทุกแบบ
+const aiInfo = () => { const c = aiKey().startsWith('sk-ant-'); return { claude: c, provider: c ? 'Claude' : 'Gemini', model: env('AI_MODEL') || (c ? 'claude-haiku-5-5' : 'gemini-3.8-flash') }; };
 async function botCfg() {
   const r = await db('app_content?select=data&key=eq.bot'), b = (r[0] && r[0].data) || {};
   return { on: b.on !== false, name: String(b.name || 'เมยายู'), know: String(b.know || ''), limit: Number(b.limit) || 300 };
@@ -106,13 +107,13 @@ async function botCfg() {
 const dayKey = () => 'day:' + new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); // วันตามเวลาไทย
 async function aiStatus() {
   const i = aiInfo();
-  return { ok: true, ready: !!env('AI_KEY'), provider: i.provider, model: i.model, used: await peek(dayKey()), limit: (await botCfg()).limit };
+  return { ok: true, ready: !!aiKey(), provider: i.provider, model: i.model, used: await peek(dayKey()), limit: (await botCfg()).limit };
 }
 const clip = (v, n) => String(v == null ? '' : v).replace(/[<>]/g, ' ').slice(0, n);
 async function chat(b) {
   const cfg = await botCfg();
   if (!cfg.on) return bad('ผู้ดูแลปิดผู้ช่วยไว้ชั่วคราว', 'off');
-  if (!env('AI_KEY')) return bad('ยังไม่ได้เชื่อมต่อ AI', 'nokey');
+  if (!aiKey()) return bad('ยังไม่ได้เชื่อมต่อ AI', 'nokey');
   const turns = (Array.isArray(b.turns) ? b.turns : []).slice(-9).map(t => ({ role: t.role === 'assistant' ? 'assistant' : 'user', content: String(t.content || '').slice(0, t.role === 'assistant' ? 2000 : 600) })).filter(t => t.content.trim());
   while (turns.length && turns[0].role !== 'user') turns.shift();
   if (!turns.length || turns[turns.length - 1].role !== 'user') return bad('ไม่พบคำถาม', 'bad');
@@ -127,7 +128,7 @@ async function chat(b) {
   return callAI(sys, turns);
 }
 async function callAI(sys, turns) {
-  const i = aiInfo(), key = env('AI_KEY');
+  const i = aiInfo(), key = aiKey();
   const post = async (url, head, body) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...head }, body: JSON.stringify(body), signal: AbortSignal.timeout(45000) }); return { code: r.status, j: await r.json().catch(() => ({})) }; };
   let r, text = '';
   if (i.claude) {
@@ -143,6 +144,17 @@ async function callAI(sys, turns) {
   if (text.trim()) return { ok: true, text: text.trim().slice(0, 4000) };
   console.error('AI', i.provider, i.model, r.code, (r.j.error && r.j.error.message) || '');
   return bad(r.code === 429 ? 'โควตา AI เต็มชั่วคราว รอสักครู่แล้วลองใหม่' : r.code === 200 ? 'AI ไม่ตอบคำถามนี้ ลองถามใหม่ให้สั้นลง' : [400, 401, 403, 404].includes(r.code) ? 'ผู้ช่วย AI ยังใช้ไม่ได้ กรุณาแจ้งผู้ดูแลให้ตรวจกุญแจ AI' : 'AI ขัดข้องชั่วคราว ลองใหม่อีกครั้ง', 'ai');
+}
+
+// ตรวจการเชื่อมต่อ AI ด้วยคำถามคงที่ ไม่เกิน 9 ครั้งต่อชั่วโมง ไม่เปิดเผยกุญแจ
+const TESTS = ['กินข้าวหรือยัง', 'พ่อแม่อยู่บ้านไหม', 'ขอดูบัตรประชาชนหน่อยครับ'];
+async function aiTest(n) {
+  if (!aiKey()) return bad('ยังไม่ได้เชื่อมต่อ AI', 'nokey');
+  if (await hit('aitest:' + Math.floor(Date.now() / 3600e3), 7200) > 9) return bad('ทดสอบครบจำนวนแล้ว ลองใหม่ชั่วโมงหน้า', 'limit');
+  const base = require('./_content.json'), L = Object.keys(base).filter(k => k.startsWith('lesson-')).map(k => base[k]).sort((x, y) => x.order - y.order), over = {};
+  const Bot = require('./_bot.js')({ C: k => base[k], lessons: () => L, words: () => L.flatMap(l => l.sets.flatMap(s => s.words)), lines: () => L.flatMap(l => l.dialogs.flatMap(d => d.lines)), over: () => over });
+  const q = TESTS[n] || TESTS[0], r = await chat({ ...Bot.context(q), client: 'aitest', turns: [{ role: 'user', content: q }] });
+  return { ...r, question: q, provider: aiInfo().provider, model: aiInfo().model };
 }
 
 /* ---------- รายงานคำตอบของผู้ช่วย ---------- */
@@ -164,7 +176,8 @@ module.exports = async (req, res) => {
   try {
     if (req.method === 'GET') {
       const q = new URL(req.url, 'http://x').searchParams, a = q.get('action');
-      if (a === 'content') return send({ ok: true, items: await content(), ai: !!env('AI_KEY') });
+      if (a === 'content') return send({ ok: true, items: await content(), ai: !!aiKey() });
+      if (a === 'aitest') return send(await aiTest(Number(q.get('n')) || 0));
       if (a === 'audio') return send(await audio(String(q.get('id') || '')));
       await db('app_content?select=key&limit=1');
       return send({ ok: true, app: 'malay', message: 'ฐานข้อมูลพร้อมใช้งาน' });
