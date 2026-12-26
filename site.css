@@ -55,3 +55,5 @@ body.gated{overflow:hidden}#gate{position:fixed;inset:0;z-index:60;overflow-y:au
 @media(max-height:480px){.brandrow .brand3d{max-width:150px}}
 .trf .trow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
 .msg.you{scroll-margin-top:80px}
+.lk .t{color:var(--ink-2)}.lk .ic{filter:grayscale(1)}.lockbox{text-align:center;display:grid;gap:10px;padding:26px 18px}.lockbox h1{font-size:1.3rem}.lockbox p{margin:0}.big1{font-size:3rem;line-height:1}.endt{margin-top:16px}
+.rd{align-items:center;gap:10px}.rd .pill{flex:none}.rd .sec{min-width:0}

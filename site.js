@@ -1,7 +1,10 @@
 // หน้าเว็บไซต์สำหรับผู้เรียน (ไม่มีส่วนผู้ดูแลอยู่ในหน้านี้)
 const Site = (() => {
-  const { C, site, lessons, words, lines, quickSets, usable, mark, say2, brand, inScope, toast, play, record, stopRec, canRecord, player } = Core;
-  let P = null, run = null, talk = null, tab = {}, pane = {}, hideTh = false, scope = 'all', qset = null, installEvt = null, pushT, dictT, active = false, last = '', html = '', trail = [], upd = false;
+  const { C, site, lessons, quickSets, usable, mark, say2, brand, toast, play, record, stopRec, canRecord, player } = Core;
+  // ขอบเขต 'open' = เฉพาะบทที่เปิดให้เรียนแล้ว ใช้กับแบบฝึกที่เลือก “ทุกบท”
+  const openIds = () => new Set(lessons().filter(l => Lock.isOpen(l)).map(l => l.id)), only = f => { const o = openIds(); return f().filter(w => o.has(w.lesson)); };
+  const words = sc => sc === 'open' ? only(Core.words) : Core.words(sc), lines = sc => sc === 'open' ? only(Core.lines) : Core.lines(sc), inScope = (l, sc) => sc === 'open' ? !!l.id && Lock.isOpen(l) : Core.inScope(l, sc);
+  let P = null, run = null, talk = null, tab = {}, pane = {}, hideTh = false, scope = 'open', qset = null, installEvt = null, pushT, dictT, active = false, last = '', html = '', trail = [], upd = false;
   let chat = { log: [], dlg: null, draft: '', busy: false }, ctl = null;
   const tone = l => 't' + (((+l.order || 1) - 1) % 5 + 5) % 5, idx = l => ((+l.order || 1) - 1) % 5;
   const S = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -22,22 +25,28 @@ const Site = (() => {
   const wordLi = w => `<li><div class="t"><div class="ml">${w.e ? `<span class="em" aria-hidden="true">${w.e}</span> ` : ''}${say2(w.ml)}${mark(w)}</div><div class="th">${esc(w.th)}</div>${w.note ? `<small>${esc(w.note)}</small>` : ''}</div>${w.audio ? btn('play', 'play', 'ฟังเสียง ' + w.ml, `data-id="${esc(w.audio)}"`) : ''}${btn('fav', 'star', 'เก็บเป็นคำโปรด', `data-id="${esc(w.id)}" aria-pressed="${P.fav.includes(w.id)}"`, P.fav.includes(w.id) ? 'on' : '')}</li>`;
   const tile = (w, t) => `<li class="${t}"><button class="qt" data-act="show" data-id="${esc(w.id)}" data-t="${t}"><span class="th">${esc(w.th)}</span><span class="ml">${say2(w.ml)}${mark(w)}</span></button></li>`;
   const no = l => l.code ? (/^\d/.test(l.code) ? 'หน่วยที่ ' + l.code : l.code) : 'บทที่ ' + l.order;
-  const lessonLi = l => { const p = pct(l); return UI.li(l.icon || '📖', esc((/^\d/.test(l.code || '') ? l.code + ' ' : '') + l.title), esc(l.sub) + UI.pbar(p), p >= 100 ? '<span class="pill ok">ครบ</span>' : p ? p + '%' : '<span class="go" aria-hidden="true">›</span>', `href="#lesson-${esc(l.id)}"`, 'a'); };
+  const lessonLi = l => { const p = pct(l), k = Lock.state(l); if (!k.open) return UI.li('🔒', esc((/^\d/.test(l.code || '') ? l.code + ' ' : '') + l.title), esc(l.sub), '<span class="pill">ล็อก</span>', `class="li tap lk" href="#lesson-${esc(l.id)}"`, 'a'); const b = Lock.need(l.id) ? Lock.best(l.id) : -1; return UI.li(l.icon || '📖', esc((/^\d/.test(l.code || '') ? l.code + ' ' : '') + l.title), esc(l.sub) + UI.pbar(p), b >= Lock.cfg().pct ? '<span class="pill ok">สอบผ่าน</span>' : p >= 100 ? '<span class="pill ok">ครบ</span>' : p ? p + '%' : '<span class="go" aria-hidden="true">›</span>', `href="#lesson-${esc(l.id)}"`, 'a'); };
   const listOf = a => `<div class="list">${a.join('')}</div>`;
   const markNote = '<p class="meta mknote"><span class="mk">◆</span><span class="mk">○</span> คือคำที่คู่มือระบุว่ารอเจ้าของภาษายืนยันเสียงหรือการใช้</p>';
   const modes = sc => { const au = words(sc).filter(w => w.audio && usable(w)).length >= 4; return `<div class="modes">${[['talk', 'บทบาทสมมติ', 'สวมบทบาท พูดก่อน แล้วดูเฉลย', 0], ['order', 'เรียงประโยค', 'แตะคำให้เรียงเป็นประโยค', 1], ['cards', 'บัตรคำ', 'คำที่จำไม่ได้จะกลับมาบ่อยขึ้น', 2], ['fill', 'เติมคำ', 'เลือกคำที่หายไปจากประโยค', 3], ['match', 'จับคู่คำ', 'จับคู่คำแปลกับคำมลายูถิ่น', 4], ['choose', 'เลือกคำแปล', 'รู้ผลทันทีทุกข้อ', 0], ...(au ? [['listen', 'ฟังแล้วเลือก', 'ฟังเสียงเจ้าของภาษา', 3]] : [])].map(([k, t, d, c]) => `<button class="mode" data-act="mode" data-id="${k}"><i>${IC[k]}</i><span><h3>${t}</h3><p>${d}</p></span></button>`).join('')}</div>`; };
   const sched = () => C('schedule').items.map(s => `<details><summary>ครั้งที่ ${esc(s.n)} ${esc(s.title)} <span class="meta">${esc(s.date)}</span></summary><dl class="sched">${s.rows.map(r => `<dt>${esc(r.time)}</dt><dd>${esc(r.what)}</dd>`).join('')}</dl></details>`).join('') || '<p class="empty">ยังไม่มีกำหนดการ</p>';
+  const locked = l => { const k = Lock.state(l), cur = Lock.units(Lock.current().n).find(x => Lock.isOpen(x) && Lock.best(x.id) < Lock.cfg().pct); return `<div class="narrow"><div class="card lockbox"><div class="big1" aria-hidden="true">🔒</div><h1>${esc(k.prev ? Lock.name(l) : 'รอบที่ ' + l.book + ' ยังไม่เปิด')}</h1><p>${esc(k.why)}</p><div class="acts center">${k.prev ? `<button class="btn" data-act="unittest" data-id="${esc(k.prev.id)}">สอบหน่วยที่ ${esc(k.prev.code)}</button><a class="btn line" href="#lesson-${esc(k.prev.id)}">ไปทบทวนก่อน</a>` : cur ? `<a class="btn" href="#lesson-${esc(cur.id)}">ไป${esc(Lock.name(cur))}</a>` : '<a class="btn" href="#lessons">ดูบทเรียนทั้งหมด</a>'}</div><p class="meta">ระหว่างนี้ใช้ <a href="#quick">ประโยคใช้ด่วน</a> และ <a href="#dictionary">ค้นคำศัพท์</a> ได้ทุกบท</p></div></div>`; };
+  // กล่องสอบท้ายหน่วยใต้บทเรียน
+  function endTest(l) {
+    const p = Lock.need(l.id); if (p == null) return ''; const b = Lock.best(l.id), n = Lock.next(l), ok = b >= p, r = Lock.round(l.book);
+    return `<div class="card endt"><div class="between"><b class="ct">${ok ? '✅ สอบท้ายหน่วยผ่านแล้ว' : '🏁 สอบท้ายหน่วย'}</b>${b >= 0 ? `<span class="pill ${ok ? 'ok' : 'warn'}">สูงสุด ${b}%</span>` : ''}</div><p class="meta">${ok ? '' : `${site().quizN} ข้อ ต้องได้ ${p}% สอบซ้ำได้ `}${r.byStaff ? `หน่วยงานของคุณผ่านรอบที่ ${r.n} แล้ว` : `รอบที่ ${r.n} ผ่านแล้ว ${r.got} จาก ${r.total} หน่วย`}</p><div class="acts">${ok && n && Lock.isOpen(n) ? `<a class="btn" href="#lesson-${esc(n.id)}">ไป${esc(Lock.name(n))}</a>` : ''}<button class="btn ${ok ? 'line' : ''}" data-act="unittest" data-id="${esc(l.id)}">${b >= 0 ? 'สอบอีกครั้ง' : 'เริ่มสอบ'}</button></div></div>`;
+  }
   const nf = () => '<div class="wrap empty"><h1>ไม่พบหน้านี้</h1><p><a href="#home">กลับหน้าแรก</a></p></div>';
 
   const ASKS = ['คุณชื่ออะไร', 'บ้านคุณอยู่ไกลไหม', 'ขอดูบัตรประชาชน', 'ทักทายผู้สูงอายุอย่างไรให้สุภาพ'];
   const PRAC = [['practice', 'แบบฝึก'], ['test', 'แบบทดสอบ'], ['exam', 'แบบวัด 100 คะแนน']];
   const V = {
     home() {
-      scope = 'all'; Train.pull(); const s = site(), ls = lessons(), T = Train.mine(), next = ls.find(l => l.id !== 'b2v' && pct(l) < 100) || ls[0], g = Bot.cfg(), me = Member.get();
+      scope = 'open'; Train.pull(); const s = site(), ls = lessons().filter(l => Lock.isOpen(l)), T = Train.mine(), lon = Lock.cfg().on, rd = Lock.current(), wait = lon && Lock.ROUNDS.map(r => Lock.round(r.n)).find(r => r.ready && r.n > 1), next = (lon && Lock.units(rd.n).find(l => Lock.isOpen(l) && Lock.best(l.id) < Lock.cfg().pct)) || ls.find(l => l.id !== 'b2v' && pct(l) < 100) || ls[0], g = Bot.cfg(), me = Member.get();
       const h = new Date().getHours(), hi = h < 11 ? 'สวัสดีตอนเช้า' : h < 16 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น', p = T.goalAll ? Math.round(T.units.reduce((n, u) => n + Math.min(u.min, Train.goal()), 0) / T.goalAll * 100) : 0;
       const ex = T.exam.post.wr != null ? ['หลังเรียน', T.exam.post] : T.exam.pre.wr != null ? ['ก่อนเรียน', T.exam.pre] : null, sv = surveys(T, true);
       return `${s.notice ? `<div class="msgbox">${esc(s.notice)}</div>` : ''}
-${safeUrl(s.hero) ? `<img src="${esc(s.hero)}" alt="" class="ownpic">` : ''}<div class="brandrow">${brand()}</div>${UI.hero(`${hi}${me ? ' ' + esc(me.name) : ''}`, T.min.toLocaleString(), 'นาทีฝึกสะสม', T.mentor ? `ฝึกกับพี่เลี้ยง ${T.mentor.toLocaleString()} นาที` : esc(s.tagline), [`เป้าหมายหน่วยละ ${Train.goal()} นาที`, p])}
+${safeUrl(s.hero) ? `<img src="${esc(s.hero)}" alt="" class="ownpic">` : ''}<div class="brandrow">${brand()}</div>${UI.hero(`${hi}${me ? ' ' + esc(me.name) : ''}`, T.min.toLocaleString(), 'นาทีฝึกสะสม', T.mentor ? `ฝึกกับพี่เลี้ยง ${T.mentor.toLocaleString()} นาที` : esc(s.tagline), lon ? [rd.done ? `เรียนจบรอบที่ ${rd.n} แล้ว` : `รอบที่ ${rd.n} ผ่านแล้ว ${rd.got} จาก ${rd.total} หน่วย`, rd.done ? 100 : Math.round(rd.got / (rd.total || 1) * 100)] : [`เป้าหมายหน่วยละ ${Train.goal()} นาที`, p])}${wait ? `<div class="msgbox">🎉 ${esc(wait.why)}</div>` : ''}
 ${g.on ? `<form id="trf" class="card trf"><div class="between"><label for="trq" class="ct">💬 แปลไทยเป็นมลายูถิ่น</label><a href="#chat">คุยกับ${esc(g.name)}</a></div><div class="trow"><input id="trq" maxlength="300" autocomplete="off" enterkeyhint="send" placeholder="เช่น คุณชื่ออะไร"><button class="btn">แปล</button></div></form>` : ''}
 ${next ? `<a class="card nextc" href="#lesson-${esc(next.id)}"><span class="ic">${next.icon || '📖'}</span><span class="grow"><small>${P.days.length ? 'เรียนต่อ' : 'เริ่มที่นี่'}</small><b>${/^\d/.test(next.code || '') ? esc(no(next)) + ' ' : ''}${esc(next.title)}</b>${UI.pbar(pct(next))}</span><span class="btn small">${P.days.length ? 'เรียนต่อ' : 'เริ่มเรียน'}</span></a>` : ''}
 ${Plan.nextCard() ? `<div class="list">${Plan.nextCard()}</div>` : ''}${Media.strip()}
@@ -47,8 +56,9 @@ ${sv ? `<h2 class="sec">แบบประเมินตนเอง</h2>${sv}`
 <div class="secrow"><h2 class="sec">บันทึกฝึกล่าสุด</h2><button class="btn small" data-act="logadd">＋ บันทึก</button></div>${T.logs.length ? listOf(T.logs.slice(0, 5).map(e => UI.li(...Train.logRow(e)))) : '<div class="card empty">ยังไม่มีบันทึก ฝึกเสร็จแล้วกด “บันทึก” เพื่อสะสมนาที</div>'}`;
     },
     lessons() {
-      scope = 'all'; const ls = lessons(), b2 = ls.filter(l => l.book === 2), b1 = ls.filter(l => l.book === 1), ot = ls.filter(l => !l.book);
-      return `${b2.length ? `<h2 class="sec">เล่ม 2 ระดับกลาง</h2>${listOf(b2.map(lessonLi))}` : ''}${b1.length ? `<h2 class="sec">เล่ม 1 พื้นฐาน</h2>${listOf(b1.map(lessonLi))}` : ''}${ot.length ? `<h2 class="sec">บทเรียนเพิ่มเติม</h2>${listOf(ot.map(lessonLi))}` : ''}${C('schedule').items.length ? `${Plan.table() ? `<h2 class="sec">กำหนดการอบรม</h2>${Plan.table()}` : ''}<h2 class="sec">${Plan.get() ? 'กำหนดการรุ่นที่ผ่านมา' : 'กำหนดการอบรม'}</h2>${sched()}` : ''}`;
+      scope = 'open'; Train.pull(); const on = Lock.cfg().on, ls = lessons(), cur = Lock.current().n, tool = ls.filter(l => l.id === 'b2v'), ot = ls.filter(l => !Lock.ROUNDS.some(r => r.n === l.book));
+      const part = R => { const r = Lock.round(R.n), a = ls.filter(l => l.book === R.n && l.id !== 'b2v'); if (!a.length) return ''; const tag = !on ? '' : r.done ? '<span class="pill ok">ผ่านแล้ว</span>' : r.open ? `<span class="pill warn">ผ่าน ${r.got}/${r.total} หน่วย</span>` : '<span class="pill">🔒 ยังไม่เปิด</span>'; return `<div class="secrow rd"><h2 class="sec">${R.name} ${esc(R.t)}</h2>${tag}</div>${on && !r.open ? `<p class="meta">${esc(r.why)}</p>` : ''}${listOf(a.map(lessonLi))}`; };
+      return `${on ? `<div class="msgbox">เรียนทีละรอบ สอบท้ายหน่วยให้ได้ ${Lock.cfg().pct}% ครบทุกหน่วย แล้วผู้ดูแลจะเปิดรอบถัดไป</div>` : ''}${(on ? [...Lock.ROUNDS].sort((a, b) => (b.n === cur) - (a.n === cur) || a.n - b.n) : Lock.ROUNDS).map(part).join('')}${tool.length ? `<h2 class="sec">ใช้ได้ทุกรอบ</h2>${listOf(tool.map(lessonLi))}` : ''}${ot.length ? `<h2 class="sec">บทเรียนเพิ่มเติม</h2>${listOf(ot.map(lessonLi))}` : ''}${C('schedule').items.length ? `${Plan.table() ? `<h2 class="sec">กำหนดการอบรม</h2>${Plan.table()}` : ''}<h2 class="sec">${Plan.get() ? 'กำหนดการรุ่นที่ผ่านมา' : 'กำหนดการอบรม'}</h2>${sched()}` : ''}`;
     },
     log() {
       Train.pull(); const T = Train.mine(), f = V.logf || 'all', L = T.logs.filter(e => f === 'all' || (e.meta?.acct || 'self') === f);
@@ -74,23 +84,23 @@ ${c.done.length ? `<h2 class="sec">ผ่านแล้ว</h2>${c.done.map(car
 <details class="card"><summary>เกณฑ์ให้คะแนนภาคพูด</summary><div class="tbl"><table class="tb wraptb"><thead><tr><th>ด้าน</th><th>4 ดี</th><th>3 พอใช้</th><th>2 ควรปรับปรุง</th><th>1 ต้องฝึกเพิ่ม</th></tr></thead><tbody>${Train.CRIT.map(([t, a]) => `<tr><td>${t}</td>${a.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
     },
     lesson(id) {
-      const l = lessons().find(x => x.id === id); if (!l) return nf(); scope = id; Train.pull();
+      const l = lessons().find(x => x.id === id); if (!l) return nf(); Train.pull(); if (!Lock.isOpen(l)) return locked(l); scope = id;
       const U = Train.mine(), un = U.units.find(u => u.l.id === id), info = !!(l.guide?.length || l.cards?.length || l.story || l.pics?.length);
-      const panes = [['w', 'คำศัพท์'], l.dialogs.length && ['d', 'สนทนา'], info && ['s', 'เนื้อหา'], ['p', 'ฝึก'], l.self?.length && ['m', l.missions ? 'ภารกิจ' : 'เช็กตัวเอง']].filter(Boolean), p = panes.some(x => x[0] === pane[id]) ? pane[id] : 'w';
+      const panes = [(l.sets.length || !l.use) && ['w', 'คำศัพท์'], l.dialogs.length && ['d', 'สนทนา'], info && ['s', 'เนื้อหา'], ['p', 'ฝึก'], l.self?.length && ['m', l.missions ? 'ภารกิจ' : 'เช็กตัวเอง']].filter(Boolean), p = panes.some(x => x[0] === pane[id]) ? pane[id] : panes[0][0];
       const t = Math.min(tab[id] || 0, l.sets.length - 1), set = l.sets[t], any = [...l.sets.flatMap(s => s.words), ...l.dialogs.flatMap(d => d.lines)].some(w => w.chk && w.mark);
       const body = {
         w: () => set ? `<div class="chips" role="group" aria-label="หมวดคำศัพท์">${l.sets.map((s, i) => `<button data-act="tab" data-id="${esc(id)}" data-i="${i}" aria-pressed="${i === t}">${esc(s.title)}</button>`).join('')}</div><label class="switch"><input type="checkbox" id="hide" ${hideTh ? 'checked' : ''}>ซ่อนคำแปล แล้วแตะเพื่อเปิดทีละคำ</label><div id="wl" class="${hideTh ? 'hide-th' : ''}"><ul class="words">${set.words.map(wordLi).join('')}</ul></div>` : '<div class="card empty">ยังไม่มีคำศัพท์ในบทนี้</div>',
         d: () => listOf(l.dialogs.map(d => UI.li(P.done[d.id] ? '✅' : '💬', esc(d.title), P.done[d.id] ? 'ฝึกแล้ว' : `${esc(d.a)} กับ${esc(d.b)} ${d.lines.length} ประโยค`, '<span class="go" aria-hidden="true">›</span>', `href="#dialog-${esc(d.id)}"`, 'a'))),
-        s: () => `${l.pics?.length ? `<div class="card"><h2>ก่อนเริ่ม นึกภาพแล้วตอบ</h2><ol>${l.pics.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}${(l.guide || []).map(guide).join('')}${l.cards?.length ? `<h2 class="sec">บัตรสถานการณ์</h2>${l.cards.map(role).join('')}` : ''}${l.free ? rounds(l) : ''}${l.story ? `<div class="card"><h2>เรื่องเล่าสั้น: ${esc(l.story.title)}</h2><p class="meta">อ่านตามทีละบรรทัด แล้วปิดคำแปลและเล่าซ้ำด้วยคำของตนเอง</p><ol class="story">${l.story.lines.map(x => `<li><div class="ml">${say2(x.ml)}${mark(x)}</div><details><summary>คำแปล</summary>${esc(x.th)}</details></li>`).join('')}</ol></div>` : ''}`,
+        s: () => `${l.use ? `<h2 class="sec">ทบทวนเนื้อหาจาก</h2>${listOf(lessons().filter(x => l.use.includes(x.id)).map(lessonLi))}` : ''}${l.pics?.length ? `<div class="card"><h2>ก่อนเริ่ม นึกภาพแล้วตอบ</h2><ol>${l.pics.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}${(l.guide || []).map(guide).join('')}${l.cards?.length ? `<h2 class="sec">บัตรสถานการณ์</h2>${l.cards.map(role).join('')}` : ''}${l.free ? rounds(l) : ''}${l.story ? `<div class="card"><h2>เรื่องเล่าสั้น: ${esc(l.story.title)}</h2><p class="meta">อ่านตามทีละบรรทัด แล้วปิดคำแปลและเล่าซ้ำด้วยคำของตนเอง</p><ol class="story">${l.story.lines.map(x => `<li><div class="ml">${say2(x.ml)}${mark(x)}</div><details><summary>คำแปล</summary>${esc(x.th)}</details></li>`).join('')}</ol></div>` : ''}`,
         p: () => modes(id),
         m: () => mission(l, un, U),
       }[p]();
       return `<div class="hero lhero"><div class="k">${esc(no(l))}</div><div class="v2">${esc(l.title)}</div><p class="n">${esc(l.lead || l.sub)}</p>${un ? `<div class="goal"><div class="gt"><span>ฝึกแล้ว ${un.min}/${Train.goal()} นาที · ภารกิจ ${un.m}/${l.missions.length}</span><span>${un.pass ? 'ผ่านหน่วย ✓' : ''}</span></div><div class="bar"><i style="width:${Math.min(100, un.min / Train.goal() * 100)}%"></i></div></div>` : ''}</div>
 ${l.goals?.length ? `<details class="card"><summary>เรียนจบแล้วทำอะไรได้</summary><ul>${l.goals.map(g => `<li>${esc(g)}</li>`).join('')}</ul></details>` : ''}
-<div class="seg" role="group" aria-label="ส่วนของบทเรียน">${panes.map(([k, n]) => `<button data-act="pane" data-id="${esc(id)}" data-i="${k}" aria-pressed="${p === k}">${n}</button>`).join('')}</div>${any && 'wds'.includes(p) ? markNote : ''}${body}${Media.forLesson(id)}`;
+<div class="seg" role="group" aria-label="ส่วนของบทเรียน">${panes.map(([k, n]) => `<button data-act="pane" data-id="${esc(id)}" data-i="${k}" aria-pressed="${p === k}">${n}</button>`).join('')}</div>${any && 'wds'.includes(p) ? markNote : ''}${body}${endTest(l)}${Media.forLesson(id)}`;
     },
     dialog(id) {
-      const l = lessons().find(x => x.dialogs.some(d => d.id === id)); if (!l) return nf();
+      const l = lessons().find(x => x.dialogs.some(d => d.id === id)); if (!l) return nf(); if (!Lock.isOpen(l)) return locked(l);
       const d = l.dialogs.find(x => x.id === id); if (talk?.id !== id) talk = { id, role: '', open: new Set(), rec: {}, th: true };
       const r = talk.role;
       return `<div>
@@ -104,7 +114,7 @@ ${d.lines.some(x => x.chk && x.mark) ? markNote : ''}<ol class="chat">${d.lines.
       const s = q.find(x => x.id === qset) || q[0], t = tone(s.lesson);
       return `<div class="quick"><p class="meta" style="margin-bottom:10px">แตะประโยคเพื่อขยายเต็มจอ ใช้ได้แม้ไม่มีเน็ต</p><div class="chips" role="group" aria-label="หมวดประโยค">${q.map(x => `<button class="${tone(x.lesson)}" data-act="qset" data-id="${esc(x.id)}" aria-pressed="${x.id === s.id}">${esc(x.title.replace('บัตรฉุกเฉิน: ', '🚨 '))}</button>`).join('')}</div>${s.words.some(w => w.chk) ? markNote : ''}<ul class="qts">${s.words.map(w => tile(w, t)).join('')}</ul></div>`;
     },
-    practice() { return `<div class="wrap band">${SubTabs('practice', PRAC)}${UI.tiles([['จำได้แล้ว', known('all').length, 'คำ'], ['ต่อเนื่อง', streak(), 'วัน'], ['บทสนทนา', Object.keys(P.done).length, 'บท'], ['ถึงเวลาทบทวน', due('all').length, 'คำ']])}<a class="btn block" href="#daily" style="margin-bottom:14px">⏱️ รอบสั้น 8 ข้อ</a><div class="chips" role="group" aria-label="เลือกเนื้อหา"><button data-act="scope" data-id="all" aria-pressed="${scope === 'all'}">ทุกบท</button>${lessons().map(l => `<button class="${tone(l)}" data-act="scope" data-id="${esc(l.id)}" aria-pressed="${scope === l.id}">${esc(l.title)}</button>`).join('')}</div>${modes(scope)}</div>`; },
+    practice() { return `<div class="wrap band">${SubTabs('practice', PRAC)}${UI.tiles([['จำได้แล้ว', known('all').length, 'คำ'], ['ต่อเนื่อง', streak(), 'วัน'], ['บทสนทนา', Object.keys(P.done).length, 'บท'], ['ถึงเวลาทบทวน', due('all').length, 'คำ']])}<a class="btn block" href="#daily" style="margin-bottom:14px">⏱️ รอบสั้น 8 ข้อ</a><div class="chips" role="group" aria-label="เลือกเนื้อหา"><button data-act="scope" data-id="open" aria-pressed="${scope === 'open'}">ทุกบทที่เปิดแล้ว</button>${lessons().filter(l => Lock.isOpen(l)).map(l => `<button class="${tone(l)}" data-act="scope" data-id="${esc(l.id)}" aria-pressed="${scope === l.id}">${esc(l.title)}</button>`).join('')}</div>${modes(scope)}</div>`; },
     cards() {
       if (run?.kind !== 'cards') { const dw = due(scope), nw = words(scope).filter(w => !P.srs[w.id]); const q = [...shuffle(dw), ...nw].slice(0, 15); run = { kind: 'cards', q: q.length ? q : shuffle(words(scope)).slice(0, 15), i: 0, flip: false, good: 0 }; }
       const w = run.q[run.i];
@@ -125,7 +135,7 @@ ${run.flip ? `${w.audio ? `<div class="acts" style="justify-content:center;margi
       const s = site(), best = P.scores.slice(0, 5), me = Member.get(); if (me) P.me = { name: me.name, unit: me.unit };
       return `<div class="wrap band">${SubTabs('test', PRAC)}<div class="head"><h2>แบบทดสอบ</h2><p>${s.quizN} ข้อ ผ่านที่ร้อยละ ${s.pass_}</p></div><div class="grid2"><form id="tf"><label class="field"><span>ชื่อ–สกุล</span><input id="tname" required maxlength="80" autocomplete="name" value="${esc(P.me.name)}"></label>
 <label class="field"><span>หน่วยงาน</span><select id="tunit" required><option value="">เลือกหน่วยงาน</option>${s.units.map(u => `<option ${u === P.me.unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>
-<label class="field"><span>เนื้อหาที่ต้องการสอบ</span><select id="tscope"><option value="all">ทุกบท</option><option value="b2">เล่ม 2 ทั้งเล่ม</option>${lessons().map(l => `<option value="${esc(l.id)}">${esc(l.title)}</option>`).join('')}</select></label>
+<label class="field"><span>เนื้อหาที่ต้องการสอบ</span><select id="tscope"><option value="all">ทุกบท</option><option value="b2">เล่ม 2 ทั้งเล่ม</option>${lessons().filter(l => Lock.isOpen(l)).map(l => `<option value="${esc(l.id)}">${esc(l.title)}</option>`).join('')}</select></label>
 <button class="btn">เริ่มทำแบบทดสอบ</button><p class="meta" style="margin-top:12px">${Store.mode === 'local' ? 'ผลสอบเก็บไว้ในเครื่องนี้' : 'ชื่อ หน่วยงาน และคะแนนจะส่งให้ผู้ดูแลหลักสูตร'}</p></form>
 <div><h2 class="h2">ข้อสอบวัดอะไรบ้าง</h2><p>คำศัพท์สองทาง เติมคำในประโยค เรียงคำเป็นประโยค และมารยาทกับวัฒนธรรมในชุมชน ข้อสอบสุ่มใหม่ทุกครั้ง</p>${best.length ? `<h3 style="margin-top:22px">ผลล่าสุดของคุณ</h3><ul class="review">${best.map(b => `<li><strong>${Math.round(b.score / b.total * 100)}%</strong> (${b.score}/${b.total}) ${b.pass ? 'ผ่าน' : 'ยังไม่ผ่าน'}<br><span class="meta">${esc(fmtDate(b.at))}</span></li>`).join('')}</ul>` : ''}</div></div></div>`;
     },
@@ -191,6 +201,7 @@ ${l.summary ? `<div class="card"><h2>สรุปท้ายหน่วย</h2
     const nb = Math.round(n * .25), no = Math.round(n * .25), nf = Math.round(n * .2); const b = bankQ(sc).slice(0, nb), o = gen('order', sc, no), f = gen('fill', sc, nf);
     const c = gen('choose', sc, n - b.length - o.length - f.length); return [...c, ...f, ...o, ...b];
   }
+  const newTest = sc => ({ kind: 'test', scope: sc, q: makeTest(sc, site().quizN), i: 0, score: 0, log: [], t0: Date.now() });
   function makeExam(st) { return { kind: 'exam', stage: st, q: [...gen('choose', 'b2', 8), ...gen('order', 'b2', 7), ...gen('pic', 'b2', 15)], i: 0, score: 0, log: [], t0: Date.now() }; }
   async function finishExam() {
     const p = [0, 0]; run.q.forEach((q, i) => { if (q.right) p[i < 15 ? 0 : 1] += 2; }); const sc = p[0] + p[1], me = Member.get(), meta = { stage: run.stage, score: sc, total: 60, pct: Math.round(sc / 60 * 100), pass: sc >= 42, p1: p[0], p2: p[1] };
@@ -199,7 +210,7 @@ ${l.summary ? `<div class="card"><h2>สรุปท้ายหน่วย</h2
   }
   const examResult = () => `<div class="stage">${UI.hero('แบบวัด' + Train.STAGE[run.stage], run.p[0] + run.p[1], '/ 60', esc(run.sent))}${UI.tiles([['คำศัพท์และเรียงประโยค', run.p[0], '/30'], ['ภาษาจากภาพ', run.p[1], '/30'], ['พูด', '–', '/40', 'กรรมการให้คะแนนแยก'], ['ผ่านเมื่อรวมได้', 70, '/100', 'และพูดได้ 24 ขึ้นไป']])}<div class="acts center"><button class="btn" data-act="quit">เสร็จสิ้น</button></div>${run.log.length ? `<h2 class="sec">ข้อที่ควรทบทวน</h2><ul class="review card">${run.log.map(revLi).join('')}</ul>` : ''}</div>`;
   function quizView(kind) {
-    if (run?.kind !== kind) run = { kind, q: kind === 'daily' ? [...gen('choose', 'all', 4), ...gen('fill', 'all', 2), ...gen('order', 'all', 2)] : gen(kind, scope, 10), i: 0, score: 0, log: [] };
+    if (run?.kind !== kind) run = { kind, q: kind === 'daily' ? [...gen('choose', 'open', 4), ...gen('fill', 'open', 2), ...gen('order', 'open', 2)] : gen(kind, scope, 10), i: 0, score: 0, log: [] };
     if (!run.q.length) return `<div class="wrap empty"><p>บทนี้ยังไม่มีเนื้อหาพอสำหรับแบบฝึกนี้</p><a href="#practice">เลือกบทอื่น</a></div>`;
     return run.i < run.q.length ? stage(run.i, run.q.length, question(run.q[run.i])) : endScreen(run.score, run.q.length, 'จบรอบฝึก', kind);
   }
@@ -216,22 +227,29 @@ ${l.summary ? `<div class="card"><h2>สรุปท้ายหน่วย</h2
     if (run.kind === 'test') { run.i++; if (run.i >= run.q.length) finishTest(); } if (run.kind === 'exam') { run.i++; if (run.i >= run.q.length) finishExam(); scrollTo(0, 0); } draw();
   }
   async function finishTest() {
-    const s = site(), tot = run.q.length, parts = {}; run.q.forEach(q => { const k = q.type === 'order' ? 'เรียงประโยค' : q.type === 'fill' ? 'เติมคำ' : q.bank_ ? 'มารยาทและการใช้' : 'คำศัพท์'; parts[k] ||= [0, 0]; parts[k][1]++; if (q.right) parts[k][0]++; });
-    Member.log('test', run.scope, { score: run.score, total: tot, pct: Math.round(run.score / tot * 100), pass: run.score / tot * 100 >= s.pass_ });
-    const r = { id: uidNew(), name: P.me.name, unit: P.me.unit, scope: run.scope, score: run.score, total: tot, pass: run.score / tot * 100 >= s.pass_, parts, at: Date.now(), sec: Math.round((Date.now() - run.t0) / 1000) };
+    const tot = run.q.length, mark100 = Math.round(run.score / tot * 100), pass = mark100 >= (Lock.need(run.scope) ?? site().pass_), parts = {}; run.q.forEach(q => { const k = q.type === 'order' ? 'เรียงประโยค' : q.type === 'fill' ? 'เติมคำ' : q.bank_ ? 'มารยาทและการใช้' : 'คำศัพท์'; parts[k] ||= [0, 0]; parts[k][1]++; if (q.right) parts[k][0]++; });
+    const meta = { score: run.score, total: tot, pct: mark100, pass }; Member.log('test', run.scope, meta); Train.addTest(run.scope, meta); Member.flush();
+    const r = { id: uidNew(), name: P.me.name, unit: P.me.unit, scope: run.scope, score: run.score, total: tot, pass, parts, at: Date.now(), sec: Math.round((Date.now() - run.t0) / 1000) };
     run.r = r; run.sent = 'กำลังส่งผล…'; P.scores = [r, ...P.scores].slice(0, 30); saveP();
     const x = await Store.submit(r).catch(() => 'device'); run && (run.sent = { sent: 'ส่งผลให้ผู้ดูแลแล้ว', queued: 'ออฟไลน์อยู่ ระบบจะส่งผลให้เองเมื่อกลับมาออนไลน์', device: 'ผลนี้เก็บไว้ในเครื่องนี้' }[x]); if (route()[0] === 'test') draw();
+  }
+  // หลังสอบท้ายหน่วย: ผ่านแล้วพาไปหน่วยถัดไป ไม่ผ่านให้สอบใหม่หรือกลับไปทบทวน
+  function unitEnd(r) {
+    const l = Lock.need(r.scope) != null && lessons().find(x => x.id === r.scope); if (!l) return '<button class="btn" data-act="retest">ทำแบบทดสอบใหม่</button><a class="btn line" href="#practice">ไปฝึกเพิ่ม</a>';
+    const n = Lock.next(l), R = Lock.round(l.book), up = Lock.ROUNDS.some(x => x.n === l.book + 1) && Lock.round(l.book + 1);
+    const msg = !r.pass ? `ต้องได้ ${Lock.need(l.id)}%` : R.done && !R.byStaff ? `🎉 เรียนจบรอบที่ ${R.n} แล้ว${up && !up.open ? ' รอผู้ดูแลเปิดรอบที่ ' + up.n : ''}` : R.byStaff ? '' : `รอบที่ ${R.n} ผ่านแล้ว ${R.got} จาก ${R.total} หน่วย`;
+    return `${msg ? `<p class="meta" style="width:100%;text-align:center">${msg}</p>` : ''}${!r.pass ? `<a class="btn" href="#lesson-${esc(l.id)}">กลับไปทบทวน</a><button class="btn line" data-act="unittest" data-id="${esc(l.id)}">สอบใหม่</button>` : `${n && Lock.isOpen(n) ? `<a class="btn" href="#lesson-${esc(n.id)}">ไป${esc(Lock.name(n))}</a>` : ''}<a class="btn line" href="#lessons">ดูบทเรียนทั้งหมด</a>`}`;
   }
   function testResult() {
     const r = run.r; return `<div class="wrap"><div class="stage"><div class="score ${r.pass ? '' : 'fail'}"><h1>${r.pass ? 'ผ่านเกณฑ์' : 'ยังไม่ผ่านเกณฑ์'}</h1><b>${Math.round(r.score / r.total * 100)}%</b><p>${r.score} จาก ${r.total} ข้อ</p><p class="meta">${esc(run.sent)}</p></div>
 ${Object.entries(r.parts).map(([k, [a, b]]) => `<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between"><span>${esc(k)}</span><span>${a}/${b}</span></div><div class="bar"><i style="width:${a / b * 100}%"></i></div></div>`).join('')}
-<div class="acts" style="margin:24px 0;justify-content:center"><button class="btn" data-act="retest">ทำแบบทดสอบใหม่</button><a class="btn line" href="#practice">ไปฝึกเพิ่ม</a></div>${run.log.length ? `<h3>ข้อที่ควรทบทวน</h3><ul class="review">${run.log.map(revLi).join('')}</ul>` : ''}</div></div>`;
+<div class="acts" style="margin:24px 0;justify-content:center">${unitEnd(r)}</div>${run.log.length ? `<h3>ข้อที่ควรทบทวน</h3><ul class="review">${run.log.map(revLi).join('')}</ul>` : ''}</div></div>`;
   }
 
   /* ---------- คุยกับผู้ช่วย AI ---------- */
   function clog(bottom = true) {
     const el = $('#clog'); if (!el) return; const g = Bot.cfg();
-    el.innerHTML = `<div class="msg bot">${Art.dove}<div class="bb2"><p>${esc(g.greet || 'ถามเรื่องภาษามลายูถิ่นได้เลย')}</p>${chat.log.length ? '' : `<div class="asks">${ASKS.map(q => `<button data-act="ask" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div><label class="field" style="margin:14px 0 0"><span>หรือซ้อมสนทนา</span><select id="cdlg"><option value="">เลือกสถานการณ์</option>${lessons().map(l => `<optgroup label="${esc(l.title)}">${l.dialogs.map(d => `<option value="${esc(d.id)}">${esc(d.title)}</option>`).join('')}</optgroup>`).join('')}</select></label>`}</div></div>` +
+    el.innerHTML = `<div class="msg bot">${Art.dove}<div class="bb2"><p>${esc(g.greet || 'ถามเรื่องภาษามลายูถิ่นได้เลย')}</p>${chat.log.length ? '' : `<div class="asks">${ASKS.map(q => `<button data-act="ask" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div><label class="field" style="margin:14px 0 0"><span>หรือซ้อมสนทนา</span><select id="cdlg"><option value="">เลือกสถานการณ์</option>${lessons().filter(l => l.dialogs.length && Lock.isOpen(l)).map(l => `<optgroup label="${esc(l.title)}">${l.dialogs.map(d => `<option value="${esc(d.id)}">${esc(d.title)}</option>`).join('')}</optgroup>`).join('')}</select></label>`}</div></div>` +
       chat.log.map((m, i) => m.role === 'user' ? `<div class="msg you"><div class="bb2"><p>${esc(m.show || m.text)}</p></div></div>` : `<div class="msg bot">${Art.dove}<div class="bb2">${m.text ? Bot.html(m.text) : m.err ? '' : '<p class="think">กำลังคิด…</p>'}${m.err ? `<p class="cerr">${esc(m.err)}</p>` : ''}${m.plain ? '<p class="meta">ค้นจากเอกสารอบรมโดยตรง ไม่ได้ใช้ AI</p>' : ''}${Store.mode === 'gas' && m.text && !(chat.busy && i === chat.log.length - 1) ? (m.reported ? '<p class="meta">ส่งรายงานให้ผู้ดูแลแล้ว</p>' : `<button type="button" class="report" data-act="creport" data-i="${i}">รายงานคำตอบนี้</button>`) : ''}</div></div>`).join('');
     const b = $('#csend'); b.innerHTML = chat.busy ? I.stop : I.send; b.setAttribute('aria-label', chat.busy ? 'หยุดตอบ' : 'ส่ง'); if (bottom) scrollTo(0, document.body.scrollHeight);
   }
@@ -253,7 +271,7 @@ ${Object.entries(r.parts).map(([k, [a, b]]) => `<div style="margin-bottom:12px">
   function header(v, a) {
     const l = v === 'lesson' ? lessons().find(x => x.id === a) : v === 'dialog' ? lessons().find(x => x.dialogs.some(d => d.id === a)) : null, m = Member.get(), root = ['home', 'lessons', 'log', 'clinic', 'me'].includes(v);
     $('#ttl').textContent = v === 'home' ? site().title : v === 'chat' ? Bot.cfg().name : v === 'dialog' && l ? l.dialogs.find(d => d.id === a).title : l ? l.title : TITLES[v] || '';
-    $('#sub').textContent = v === 'dialog' && l ? no(l) + ' ' + l.title : l ? (l.book === 2 ? 'เล่ม 2 ระดับกลาง' : 'เล่ม 1 พื้นฐาน') : m ? [m.name, m.unit].filter(Boolean).join(' · ') : site().org;
+    $('#sub').textContent = v === 'dialog' && l ? no(l) + ' ' + l.title : l ? (l.book ? 'รอบที่ ' + l.book + ' ' + (Lock.ROUNDS[l.book - 1]?.t || '') : 'บทเรียนเพิ่มเติม') : m ? [m.name, m.unit].filter(Boolean).join(' · ') : site().org;
     const b = $('#back'); b.hidden = root; b.href = v === 'dialog' && l ? '#lesson-' + l.id : v === 'lesson' ? '#lessons' : v === 'form' ? '#forms' : v === 'activity' ? '#activities' : RUNS.includes(v) ? '#practice' : ['activities', 'library', 'forms', 'report', 'installhelp', 'guide', 'mywords', 'schedule'].includes(v) ? '#me' : '#home';
   }
   function draw(soft) {
@@ -279,7 +297,7 @@ ${Object.entries(r.parts).map(([k, [a, b]]) => `<div style="margin-bottom:12px">
   const go = h => { if (location.hash === '#' + h) draw(); else location.hash = h; };
 
   const A = {
-    logadd(d) { UI.sheet('บันทึกการฝึก', Train.logForm({ acct: d.id || 'self', unit: d.u || (scope !== 'all' ? scope : '') }), f => {
+    logadd(d) { UI.sheet('บันทึกการฝึก', Train.logForm({ acct: d.id || 'self', unit: d.u || (scope !== 'open' ? scope : Lock.units(Lock.current().n)[0]?.id) }), f => {
       const e = Train.logData(f); if (f.cl && !e.meta.fix) throw new Error('เขียนจุดที่ต้องแก้ก่อนส่งเข้าคลินิก'); Train.add(e.type, e.ref, e.meta, e.at);
       if (f.cl) Train.add('clinic', uidNew(), { a: 'open', t: e.meta.fix, kind: 'speak', n: 10, how: '' }); saveP(); still(); toast(`บันทึกแล้ว +${e.meta.min} นาที`); }); },
     logf(d) { V.logf = d.id; still(); },
@@ -299,7 +317,7 @@ ${Object.entries(r.parts).map(([k, [a, b]]) => `<div style="margin-bottom:12px">
     play: d => play(d.id), fav(d, el) { const on = P.fav.includes(d.id); P.fav = on ? P.fav.filter(x => x !== d.id) : [...P.fav, d.id]; saveP(); el.classList.toggle('on', !on); el.setAttribute('aria-pressed', !on); toast(on ? 'นำออกจากคำโปรดแล้ว' : 'เก็บเป็นคำโปรดแล้ว'); },
     pane(d) { pane[d.id] = d.i; still(); }, tab(d) { tab[d.id] = +d.i; still(); }, scope(d) { scope = d.id; run = null; still(); }, qset(d) { qset = d.id; still(); },
     show(d) { const w = words().find(x => x.id === d.id); if (!w) return; const g = $('#show'); g.className = 'show ' + d.t; g.innerHTML = `<div class="in"><div class="ml">${say2(w.ml)}</div><div class="th">${esc(w.th)}</div><div class="acts">${w.audio ? `<button class="btn gold" data-act="play" data-id="${esc(w.audio)}">${I.play}ฟังเสียง</button>` : ''}<button class="btn white" data-act="hide-show" autofocus>ปิด</button></div></div>`; g.showModal(); }, 'hide-show'() { $('#show').close(); },
-    mode(d) { run = null; if (d.id === 'talk') { const p = lessons().filter(l => scope === 'all' || l.id === scope).flatMap(l => l.dialogs), n = p.find(x => !P.done[x.id]) || shuffle(p)[0]; if (!n) return toast('บทนี้ยังไม่มีบทสนทนา'); talk = { id: n.id, role: 'A', open: new Set(), rec: {} }; return go('dialog-' + n.id); } go(d.id); },
+    mode(d) { run = null; if (d.id === 'talk') { const p = lessons().filter(l => inScope(l, scope)).flatMap(l => l.dialogs), n = p.find(x => !P.done[x.id]) || shuffle(p)[0]; if (!n) return toast('บทนี้ยังไม่มีบทสนทนา'); talk = { id: n.id, role: 'A', open: new Set(), rec: {} }; return go('dialog-' + n.id); } go(d.id); },
     role(d) { talk.role = d.id; talk.open = new Set(); still(); }, reveal(d) { talk.open.add(+d.i); still(); },
     done(d) { Member.log('practice', 'dialog:' + d.id); P.done[d.id] = Date.now(); saveP(); toast('บันทึกแล้วว่าฝึกบทนี้จบ'); const l = lessons().find(x => x.dialogs.some(y => y.id === d.id)); pane[l.id] = 'd'; go('lesson-' + l.id); },
     rec(d, el) { const i = +d.i; if (Core.recording) return stopRec(); const t = talk; record(b => { t.rec[i] && URL.revokeObjectURL(t.rec[i]); t.rec[i] = URL.createObjectURL(b); if (active && route()[0] === 'dialog') still(); }, () => { el.innerHTML = I.stop; el.setAttribute('aria-label', 'หยุดอัด'); toast('กำลังอัดเสียง แตะอีกครั้งเพื่อหยุด'); }); },
@@ -311,7 +329,8 @@ ${Object.entries(r.parts).map(([k, [a, b]]) => `<div style="margin-bottom:12px">
     quit() { const k = run?.kind; run = null; go(['test', 'exam'].includes(k) ? k : 'practice'); }, retest() { run = null; draw(); scrollTo(0, 0); },
     big() { const b = !document.documentElement.classList.contains('big'); document.documentElement.classList.toggle('big', b); LS.set('big', b); toast(b ? 'ขยายตัวอักษรแล้ว' : 'กลับเป็นขนาดปกติ'); },
     mplay(d, el) { Member.log('open', Media.items('media').find(x => x.id === d.id)?.title || d.id); Media.open(d.id, el); }, zoom(d) { Media.zoom(d.u, d.t); }, lib(d) { V.lib = d.id; still(); }, dmore() { V.dn += 120; dict(); },
-    actgo(d) { scope = d.l; A.mode(d); },
+    actgo(d) { const l = lessons().find(x => x.id === d.l); if (l && !Lock.isOpen(l)) return go('lesson-' + l.id); scope = l ? l.id : 'open'; A.mode(d); },
+    unittest(d) { const m = Member.get(); if (m) P.me = { name: m.name, unit: m.unit }; run = newTest(d.id); go('test'); scrollTo(0, 0); },
   };
   let wired = false;
   function wire() {
@@ -321,7 +340,7 @@ ${Object.entries(r.parts).map(([k, [a, b]]) => `<div style="margin-bottom:12px">
     on('keydown', e => { if (e.target.id === 'cq' && e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('#cf').requestSubmit(); } });
     on('input', e => { const fm = e.target.closest('#mform, #selff'); if (fm) fm.dataset.dirty = 1; if (e.target.id === 'cq') chat.draft = e.target.value; if (e.target.id === 'dq') { V.dq = e.target.value; V.dn = 60; clearTimeout(dictT); dictT = setTimeout(() => $('#dres') && dict(), 120); } });
     on('change', e => { if (e.target.id === 'cdlg' && e.target.value) return A.cplay({ id: e.target.value }); if (e.target.id === 'hide') { hideTh = e.target.checked; $('#wl').classList.toggle('hide-th', hideTh); } if (e.target.id === 'dfav') { V.dfav = e.target.checked; dict(); } });
-    on('submit', e => { e.preventDefault(); if (e.target.id === 'selff') { const v = new FormData(e.target), l = lessons().find(x => x.id === e.target.dataset.id); Train.add('self', l.id, { s: l.self.map((_, i) => +v.get('s' + i)) }); still(); toast('บันทึกผลตรวจแล้ว'); return; } if (e.target.id === 'cf') { if (chat.busy) return ctl?.abort(); const t = $('#cq').value; $('#cq').value = ''; return say(t); } if (e.target.id === 'trf') { const t = $('#trq').value.trim(); if (t) A.ask({ q: t }); return; } if (e.target.id === 'hf') { V.dq = $('#hq').value; V.dfav = false; return go('dictionary'); } if (e.target.id !== 'tf') return; P.me = { name: $('#tname').value.trim(), unit: $('#tunit').value }; if (!P.me.name) return toast('กรอกชื่อก่อนเริ่มสอบ'); const sc = $('#tscope').value; saveP(); run = { kind: 'test', scope: sc, q: makeTest(sc, site().quizN), i: 0, score: 0, log: [], t0: Date.now() }; draw(); scrollTo(0, 0); });
+    on('submit', e => { e.preventDefault(); if (e.target.id === 'selff') { const v = new FormData(e.target), l = lessons().find(x => x.id === e.target.dataset.id); Train.add('self', l.id, { s: l.self.map((_, i) => +v.get('s' + i)) }); still(); toast('บันทึกผลตรวจแล้ว'); return; } if (e.target.id === 'cf') { if (chat.busy) return ctl?.abort(); const t = $('#cq').value; $('#cq').value = ''; return say(t); } if (e.target.id === 'trf') { const t = $('#trq').value.trim(); if (t) A.ask({ q: t }); return; } if (e.target.id === 'hf') { V.dq = $('#hq').value; V.dfav = false; return go('dictionary'); } if (e.target.id !== 'tf') return; P.me = { name: $('#tname').value.trim(), unit: $('#tunit').value }; if (!P.me.name) return toast('กรอกชื่อก่อนเริ่มสอบ'); const sc = $('#tscope').value; saveP(); run = newTest(sc); draw(); scrollTo(0, 0); });
     if (Store.mode === 'claude') return;
     const net = () => { $('#net').hidden = navigator.onLine; if (navigator.onLine) Store.flush(); }; addEventListener('online', net); addEventListener('offline', net); net();
     addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('#install').hidden = false; }); addEventListener('appinstalled', () => { $('#install').hidden = true; toast('ติดตั้งแอปแล้ว'); });

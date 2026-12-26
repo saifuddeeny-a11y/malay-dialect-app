@@ -71,7 +71,7 @@ module.exports = ({ db, eq, hit, peek, bad, env }) => {
   /* ---------- บันทึกฝึก ภารกิจ คลินิกภาษา ---------- */
   const trainRows = q => db('app_events?select=id,user_id,at,type,ref,meta&type=in.(' + TRAIN.join(',') + ')' + q);
   const train = need(async u => {
-    const [events, tests, resp] = await Promise.all([trainRows('&user_id=eq.' + u.id + '&order=at.desc&limit=1000'), db('app_events?select=id,at,ref,meta&type=eq.test&user_id=eq.' + u.id + '&order=at.desc&limit=100'), db('app_responses?select=form_id&user_id=eq.' + u.id)]);
+    const [events, tests, resp] = await Promise.all([trainRows('&user_id=eq.' + u.id + '&order=at.desc&limit=1000'), db('app_events?select=id,at,ref,meta&type=eq.test&user_id=eq.' + u.id + '&order=at.desc&limit=1000'), db('app_responses?select=form_id&user_id=eq.' + u.id)]);
     return { ok: true, events, tests, forms: resp.map(r => r.form_id) };
   });
   // ผู้เรียนลบได้เฉพาะรายการของตัวเองที่ไม่ได้มาจากผู้ดูแล

@@ -26,7 +26,7 @@ const Core = (() => {
   // จำผลไว้จนกว่าเนื้อหาจะเปลี่ยน จะได้ไม่คำนวณซ้ำทุกครั้งที่วาดหน้า
   let memo = {}, mb, mo; const once = (k, f) => { if (mb !== base || mo !== over) { memo = {}; mb = base; mo = over; } return memo[k] ??= f(); };
   const lessons = () => once('l', () => [...new Set([...Object.keys(base), ...Object.keys(over)])].filter(k => k.startsWith('lesson-')).map(C).filter(l => l && !l.deleted).sort((a, b) => a.order - b.order));
-  const inScope = (l, sc) => sc === 'all' || l.id === sc || (sc === 'b2' && l.book === 2);
+  const inScope = (l, sc) => sc === 'all' || l.id === sc || (sc === 'b2' && l.book === 2) || !!C('lesson-' + sc)?.use?.includes(l.id); // use = บทที่หน่วยนี้ดึงคำมาทบทวน
   const words = (sc = 'all') => once('w' + sc, () => lessons().filter(l => inScope(l, sc)).flatMap(l => l.sets.flatMap(s => s.words.map(w => ({ ...w, lesson: l.id, set: s.title })))));
   const lines = (sc = 'all') => once('n' + sc, () => lessons().filter(l => inScope(l, sc)).flatMap(l => l.dialogs.flatMap(d => d.lines.map(x => ({ ...x, lesson: l.id, dialog: d.title })))));
   // หมวดที่ขึ้นหน้า "ใช้ด่วน" ผู้ดูแลเปิดปิดเองได้ ค่าตั้งต้นคือหมวดคำสั่งและคำถามหลัก

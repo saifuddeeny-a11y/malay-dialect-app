@@ -98,7 +98,7 @@ const Train = (() => {
     ev.forEach(e => { if (e.type === 'mission') e.meta?.off ? mis.delete(e.ref) : mis.add(e.ref); if (e.type === 'self') self[e.ref] = e.meta?.s || []; });
     const us = units(), G = goal();
     const unitsDone = us.map(l => { const m = l.missions.filter((_, i) => mis.has(l.id + ':' + i)).length; const s = self[l.id] || []; return { l, min: per[l.id] || 0, m, self: s, pass: (per[l.id] || 0) >= G && m === l.missions.length && s.length === l.self.length && !s.includes(0) }; });
-    return { ev, logs: logs.reverse(), min, mentor, per, mis, self, units: unitsDone, stamps: unitsDone.filter(u => u.pass).length, missions: unitsDone.reduce((n, u) => n + u.m, 0), missionsAll: us.reduce((n, l) => n + l.missions.length, 0), goalAll: us.length * G, clinic: clinic(ev), exam: Object.fromEntries(Object.keys(STAGE).map(s => [s, exam(ev, tests, s)])) };
+    return { ev, tests, logs: logs.reverse(), min, mentor, per, mis, self, units: unitsDone, stamps: unitsDone.filter(u => u.pass).length, missions: unitsDone.reduce((n, u) => n + u.m, 0), missionsAll: us.reduce((n, l) => n + l.missions.length, 0), goalAll: us.length * G, clinic: clinic(ev), exam: Object.fromEntries(Object.keys(STAGE).map(s => [s, exam(ev, tests, s)])) };
   }
   // คลินิก: จุดที่ต้องแก้หนึ่งจุด = หนี้หนึ่งก้อน ฝึกหนึ่งรอบ = จ่ายหนึ่งงวด
   function clinic(ev) {
@@ -119,7 +119,7 @@ const Train = (() => {
   }
   const logRow = (e, name) => { const a = ACC[e.meta?.acct] || ACC.self; return [a[0], esc(name || e.meta?.topic || a[1]), esc([UI.day(e.at), unitName(e.ref), name ? e.meta?.topic : a[1], e.meta?.fix && 'แก้: ' + e.meta.fix].filter(Boolean).join(' · ')), `<b class="p">+${+e.meta?.min || 0}</b><small>นาที</small>`]; };
   const kindOpts = () => Object.entries(KIND).map(([k, v]) => `<option value="${k}">${v[0]} ${v[1]}</option>`).join('');
-  const unitOpts = sel => Core.lessons().filter(l => l.book === 2 && l.id !== 'b2v').map(l => `<option value="${esc(l.id)}" ${l.id === sel ? 'selected' : ''}>${esc(unitName(l.id))}</option>`).join('');
+  const unitOpts = sel => Core.lessons().filter(l => l.book && l.id !== 'b2v').map(l => `<option value="${esc(l.id)}" ${l.id === sel ? 'selected' : ''}>${esc(unitName(l.id))}</option>`).join('');
   const pick = (name, list, cur) => `<div class="seg" role="radiogroup">${list.map(([v, t]) => `<label><input type="radio" name="${name}" value="${v}" ${v === cur ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
   const today = () => dayKey(), atOf = d => d === today() ? Date.now() : +new Date(d + 'T12:00');
   const logForm = (o = {}) => `${pick('acct', Object.entries(ACC).map(([k, v]) => [k, v.join(' ')]), o.acct || 'self')}${UI.fld('หน่วย', `<select name="ref">${unitOpts(o.unit || (cache().events.length ? sum(cache().events).units.find(u => u.min < goal())?.l.id : '') || units()[0]?.id)}</select>`)}<div class="grid2 g2k">${UI.fld('วันที่', `<input type="date" name="d" value="${today()}" max="${today()}" required>`)}${UI.fld('ฝึกกี่นาที', '<input type="number" name="min" min="1" max="600" inputmode="numeric" required>')}</div>${UI.fld('เรื่องที่ฝึก', '<input name="topic" maxlength="80" placeholder="เช่น ถามอาการผู้บาดเจ็บ">')}${UI.fld('จุดที่ต้องแก้ 1 ข้อ (ถ้ามี)', '<input name="fix" maxlength="80" placeholder="เช่น แยกเสียง เดาะ กับ เดาะฮ">')}<label class="switch"><input type="checkbox" name="cl" value="1">ส่งจุดที่ต้องแก้เข้าคลินิกภาษา</label>`;
