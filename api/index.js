@@ -99,7 +99,7 @@ async function password(b) {
 
 /* ---------- ผู้ช่วย AI ---------- */
 const aiKey = () => env('AI_KEY') || env('AI_Key') || env('ai_key'); // ชื่อตัวแปรแยกตัวพิมพ์เล็กใหญ่ รับไว้ทุกแบบ
-const aiInfo = () => { const c = aiKey().startsWith('sk-ant-'); return { claude: c, provider: c ? 'Claude' : 'Gemini', model: env('AI_MODEL') || (c ? 'claude-haiku-5-5' : 'gemini-3.8-flash') }; };
+const aiInfo = () => { const c = aiKey().startsWith('sk-ant-'); return { claude: c, provider: c ? 'Claude' : 'Gemini', model: env('AI_MODEL') || (c ? 'claude-haiku-5-5' : 'gemini-3.5-flash-lite') }; };
 async function botCfg() {
   const r = await db('app_content?select=data&key=eq.bot'), b = (r[0] && r[0].data) || {};
   return { on: b.on !== false, name: String(b.name || 'เมยายู'), know: String(b.know || ''), limit: Number(b.limit) || 300 };
@@ -127,7 +127,7 @@ async function chat(b) {
   if (b.dialog && b.dialog.lines) sys += '\n\n<บทสนทนา หัวข้อ="' + clip(b.dialog.title, 100) + '">\n' + b.dialog.lines.slice(0, 30).map(l => clip(l.r === 'A' ? b.dialog.a : b.dialog.b, 40) + ': ' + clip(l.ml, 250) + ' = ' + clip(l.th, 250)).join('\n') + '\n</บทสนทนา>';
   return callAI(sys, turns);
 }
-const SPARE = ['gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+const SPARE = ['gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'];
 async function callAI(sys, turns) {
   const i = aiInfo(), key = aiKey();
   const post = async (url, head, body, ms = 45000) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...head }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) }); return { code: r.status, j: await r.json().catch(() => ({})) }; };
@@ -137,14 +137,18 @@ async function callAI(sys, turns) {
     if (r.code === 200) text = (r.j.content || []).filter(p => p.type === 'text').map(p => p.text).join('');
   } else {
     const body = { systemInstruction: { parts: [{ text: sys }] }, contents: turns.map(t => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })), generationConfig: { maxOutputTokens: 4000, thinkingConfig: { thinkingLevel: 'low' } } };
-    // รุ่นหลักคนใช้แน่น โควตาเต็ม หรือช้าเกินไป ให้ลองรุ่นสำรองก่อนแจ้งว่าขัดข้อง
-    for (const m of [...new Set([i.model, ...SPARE])]) {
-      const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', b = { ...body };
-      const go = () => post(url, { 'x-goog-api-key': key }, b, 14000).catch(e => ({ code: 504, j: { error: { message: e.name } } }));
-      r = await go(); if (r.code === 400) { b.generationConfig = { maxOutputTokens: 4000 }; r = await go(); }
-      if (![404, 429, 500, 503, 504].includes(r.code)) break;
-      console.error('AI', m, r.code, (r.j.error && r.j.error.message) || '');
-    }
+    // เริ่มจากรุ่นที่ตอบไว ถ้า 5 วินาทียังไม่ตอบหรือรุ่นนั้นขัดข้อง ให้ถามรุ่นถัดไปควบคู่กัน ใช้คำตอบที่มาก่อน
+    const models = [...new Set([i.model, ...SPARE])], ask = async m => {
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', go = b => post(url, { 'x-goog-api-key': key }, b, 20000).catch(e => ({ code: 504, j: { error: { message: e.name } } }));
+      let x = await go(body); if (x.code === 400) x = await go({ ...body, generationConfig: { maxOutputTokens: 4000 } });
+      if (x.code !== 200) console.error('AI', m, x.code, (x.j.error && x.j.error.message) || ''); return x;
+    };
+    r = await new Promise(done => {
+      let n = 0, live = 0, timer; const next = () => {
+        clearTimeout(timer); if (n >= models.length) return; const m = models[n++]; live++; timer = setTimeout(next, 5000);
+        ask(m).then(x => { live--; if (x.code === 200 || [401, 403].includes(x.code) || (!live && n >= models.length)) { clearTimeout(timer); n = models.length; done(x); } else next(); });
+      }; next();
+    });
     if (r.code === 200) { const c = (r.j.candidates || [])[0]; text = ((c && c.content && c.content.parts) || []).filter(p => p.text && !p.thought).map(p => p.text).join(''); }
   }
   if (text.trim()) return { ok: true, text: text.trim().slice(0, 4000) };
@@ -152,15 +156,15 @@ async function callAI(sys, turns) {
   return bad(r.code === 429 ? 'โควตา AI เต็มชั่วคราว รอสักครู่แล้วลองใหม่' : r.code === 200 ? 'AI ไม่ตอบคำถามนี้ ลองถามใหม่ให้สั้นลง' : [400, 401, 403, 404].includes(r.code) ? 'ผู้ช่วย AI ยังใช้ไม่ได้ กรุณาแจ้งผู้ดูแลให้ตรวจกุญแจ AI' : 'AI ขัดข้องชั่วคราว ลองใหม่อีกครั้ง', 'ai');
 }
 
-// ตรวจการเชื่อมต่อ AI ด้วยคำถามคงที่ ไม่เกิน 9 ครั้งต่อชั่วโมง ไม่เปิดเผยกุญแจ
+// ตรวจการเชื่อมต่อ AI ด้วยคำถามคงที่ ไม่เกิน 20 ครั้งต่อชั่วโมง ไม่เปิดเผยกุญแจ
 const TESTS = ['กินข้าวหรือยัง', 'พ่อแม่อยู่บ้านไหม', 'ขอดูบัตรประชาชนหน่อยครับ'];
 async function aiTest(n) {
   if (!aiKey()) return bad('ยังไม่ได้เชื่อมต่อ AI', 'nokey');
-  if (await hit('aitest:' + Math.floor(Date.now() / 3600e3), 7200) > 9) return bad('ทดสอบครบจำนวนแล้ว ลองใหม่ชั่วโมงหน้า', 'limit');
+  if (await hit('aitest:' + Math.floor(Date.now() / 3600e3), 7200) > 20) return bad('ทดสอบครบจำนวนแล้ว ลองใหม่ชั่วโมงหน้า', 'limit');
   const base = require('./_content.json'), L = Object.keys(base).filter(k => k.startsWith('lesson-')).map(k => base[k]).sort((x, y) => x.order - y.order), over = {};
   const Bot = require('./_bot.js')({ C: k => base[k], lessons: () => L, words: () => L.flatMap(l => l.sets.flatMap(s => s.words)), lines: () => L.flatMap(l => l.dialogs.flatMap(d => d.lines)), over: () => over });
-  const q = TESTS[n] || TESTS[0], r = await chat({ ...Bot.context(q), client: 'aitest', turns: [{ role: 'user', content: q }] });
-  return { ...r, question: q, provider: aiInfo().provider, model: aiInfo().model };
+  const q = TESTS[n] || TESTS[0], t0 = Date.now(), r = await chat({ ...Bot.context(q), client: 'aitest', turns: [{ role: 'user', content: q }] });
+  return { ...r, question: q, ms: Date.now() - t0, provider: aiInfo().provider, model: aiInfo().model };
 }
 
 /* ---------- รายงานคำตอบของผู้ช่วย ---------- */
