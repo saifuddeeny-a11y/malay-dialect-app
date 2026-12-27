@@ -44,7 +44,15 @@ const Core = (() => {
   const brand = () => site().title === 'Melayu Thin' ? '<img class="brand3d" src="icons/mt-name.webp" decoding="sync" alt="Melayu Thin" width="760" height="400">' : esc(site().title);
   let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3200); }
   const player = new Audio();
-  async function play(id) { try { player.src = await Store.getAudio(id); await player.play(); } catch (e) { toast(e.message?.startsWith('ไม่พบ') ? e.message : 'เล่นเสียงไม่ได้'); } }
+  // เสียงที่ใช้เล่น: เสียงเจ้าของภาษามาก่อนเสมอ ถ้ายังไม่มีจึงใช้เสียงสังเคราะห์ (รหัสขึ้นต้นด้วย syn:)
+  const audioOf = w => w.audio || (site().syn !== false && Syn.id(w.ml)) || '', isSyn = id => String(id).startsWith('syn:');
+  const getSound = id => isSyn(id) ? Syn.load(id) : Store.getAudio(id);
+  const playBtn = (w, label = 'ฟังเสียง') => { const id = audioOf(w); return id ? btn('play', 'play', label + (isSyn(id) ? ' (เสียงสังเคราะห์)' : ' (เจ้าของภาษา)'), `data-id="${esc(id)}"`, isSyn(id) ? 'syn' : 'native') : ''; };
+  let told = false;
+  async function play(id) {
+    try { player.src = await getSound(id); await player.play(); if (isSyn(id) && !told) { told = true; toast('🤖 เสียงสังเคราะห์ ใช้ฝึกคร่าว ๆ สำเนียงอาจไม่ตรงกับคนในพื้นที่'); } }
+    catch (e) { toast(e.message?.startsWith('ไม่พบ') ? e.message : 'เล่นเสียงไม่ได้'); }
+  }
   const canRecord = () => Store.mode !== 'claude' && !!navigator.mediaDevices?.getUserMedia && !!window.MediaRecorder;
   let recorder = null;
   async function record(onDone, onStart, max = 12000) {
@@ -76,5 +84,5 @@ const Core = (() => {
     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'content.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
     base = window.APP_CONTENT;
   }
-  return { boot, C, site, lessons, words, lines, isQuick, usable, mark, say2, brand, inScope, quickSets, toast, play, record, stopRec, canRecord, player, base: () => base, over: () => over, setAll: o => over = o, setOver(k, v) { over = { ...over }; if (v === undefined) delete over[k]; else over[k] = v; }, get ready() { return ready; }, get recording() { return !!recorder; } };
+  return { boot, C, site, lessons, words, lines, isQuick, usable, mark, say2, brand, inScope, quickSets, toast, play, audioOf, isSyn, getSound, playBtn, record, stopRec, canRecord, player, base: () => base, over: () => over, setAll: o => over = o, setOver(k, v) { over = { ...over }; if (v === undefined) delete over[k]; else over[k] = v; }, get ready() { return ready; }, get recording() { return !!recorder; } };
 })();

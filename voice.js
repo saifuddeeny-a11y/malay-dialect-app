@@ -14,7 +14,8 @@ const Voice = (() => {
   function prime() { if (primed || !synth) return; primed = true; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); }
   async function say(ml, audio) {
     hush(); const my = token;
-    if (audio) { try { const p = Core.player; p.src = await Store.getAudio(audio); if (my !== token) return; await p.play(); await new Promise(r => { p.onended = p.onpause = p.onerror = r; }); return; } catch {} }
+    audio ||= Core.audioOf({ ml });
+    if (audio) { try { const p = Core.player; p.src = await Core.getSound(audio); if (my !== token) return; await p.play(); await new Promise(r => { p.onended = p.onpause = p.onerror = r; }); return; } catch {} }
     if (!synth || my !== token) return; const v = thai(), t = plain(ml); if (!t || (synth.getVoices().length && !v)) return;
     await new Promise(r => { const u = new SpeechSynthesisUtterance(t); if (v) u.voice = v; u.lang = 'th-TH'; u.rate = .8; u.onend = u.onerror = r; synth.speak(u); setTimeout(r, 2500 + t.length * 160); });
   }
@@ -83,7 +84,7 @@ const Voice = (() => {
       const { l, d } = f; if (!Lock.isOpen(l)) return `<div class="card empty"><p>${esc(Lock.state(l).why)}</p><p><a href="#lessons">ดูบทเรียน</a></p></div>`;
       if (!can()) return '<div class="card empty"><p>เบราว์เซอร์นี้อัดเสียงไม่ได้ ลองเปิดด้วย Safari หรือ Chrome รุ่นใหม่</p></div>';
       if (S && S.id !== id) { hush(); stop(); S = null; }
-      if (!S) return `<div class="narrow"><div class="card vstart"><div class="big1" aria-hidden="true">🎙️</div><h1>${esc(d.title)}</h1><p>คุณอยากเป็นใคร</p><div class="acts center"><button class="btn" data-act="vgo" data-id="${esc(id)}" data-r="A">ฉันเป็น${esc(d.a)}</button><button class="btn line" data-act="vgo" data-id="${esc(id)}" data-r="B">ฉันเป็น${esc(d.b)}</button></div><p class="meta">อีกฝ่ายใช้เสียงเจ้าของภาษาถ้ามี ถ้าไม่มีจะใช้เสียงสังเคราะห์ของเครื่อง ซึ่งอ่านจากคำอ่านไทยและสำเนียงไม่ตรงทั้งหมด</p>${noVoice() ? '<p class="warnbox">เครื่องนี้ไม่มีเสียงอ่านภาษาไทย จะแสดงเป็นข้อความแทน</p>' : ''}</div></div>`;
+      if (!S) return `<div class="narrow"><div class="card vstart"><div class="big1" aria-hidden="true">🎙️</div><h1>${esc(d.title)}</h1><p>คุณอยากเป็นใคร</p><div class="acts center"><button class="btn" data-act="vgo" data-id="${esc(id)}" data-r="A">ฉันเป็น${esc(d.a)}</button><button class="btn line" data-act="vgo" data-id="${esc(id)}" data-r="B">ฉันเป็น${esc(d.b)}</button></div><p class="meta">อีกฝ่ายใช้เสียงเจ้าของภาษาถ้ามี ถ้ายังไม่มีจะใช้ 🤖 เสียงสังเคราะห์ ซึ่งสำเนียงอาจไม่ตรงกับคนในพื้นที่</p>${noVoice() ? '<p class="warnbox">เครื่องนี้ไม่มีเสียงอ่านภาษาไทย จะแสดงเป็นข้อความแทน</p>' : ''}</div></div>`;
       const s = S, x = mineLine(), who = r => esc(r === 'A' ? d.a : d.b), r = s.last, m = s.log.filter(e => e.mine);
       const log = s.log.map(e => `<li class="${e.mine ? 'me' : ''}"><div class="who">${e.x.who ? esc(e.x.who) : who(e.x.r)}${e.mine ? ' (คุณ)' + (e.ok ? ' ✓' : '') : ''}</div><div class="row"><div class="ml">${say2(e.x.ml)}${mark(e.x)}</div>${btn('vsay', 'play', 'ฟังอีกครั้ง', `data-ml="${esc(e.x.ml)}" data-id="${esc(e.x.audio || '')}"`)}</div><div class="th">${esc(e.x.th)}</div></li>`).join('');
       const turn = () => `<div class="card vturn"><p class="meta">ถึงตาคุณ พูดเป็นมลายูถิ่นว่า</p><h2>${esc(x.th)}</h2>${s.hint || r ? `<div class="row vhint"><b class="ml">${say2(x.ml)}${mark(x)}</b>${btn('vsay', 'play', 'ฟังตัวอย่าง', `data-ml="${esc(x.ml)}" data-id="${esc(x.audio || '')}"`)}</div>` : ''}
@@ -95,7 +96,7 @@ ${r ? (r.self ? `<div class="fb"><strong>ฟังเสียงตัวเอ
     },
   };
   const A = {
-    vgo(d) { S = null; begin(d.id, d.r); }, vtalk: () => talk(), vsay(d) { prime(); if (noVoice() && !d.id) return toast('เครื่องนี้ไม่มีเสียงอ่านภาษาไทย'); say(d.ml, d.id); },
+    vgo(d) { S = null; begin(d.id, d.r); }, vtalk: () => talk(), vsay(d) { prime(); if (noVoice() && !d.id && !Core.audioOf(d)) return toast('เครื่องนี้ไม่มีเสียงอ่านภาษาไทย'); say(d.ml, d.id); },
     vhint() { S.hint = true; show(); }, vnext(d) { if (!S || !['turn'].includes(S.ph)) return; next(!!d.ok); }, vmine() { hush(); Core.player.src = S.url; Core.player.play().catch(() => {}); },
   };
   // ถามผู้ช่วยด้วยเสียง: คืนข้อความที่ได้ยิน

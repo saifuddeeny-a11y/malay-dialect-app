@@ -63,3 +63,5 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px calc(var(--nav-h) + var(--
 .w{display:inline-block;max-width:100%}
 @media(max-height:480px) and (max-width:899px){:root{--nav-h:48px}.nav a{flex-direction:row;gap:6px}.nav .e{font-size:1.05rem}.top .in{min-height:48px;padding-block:3px}}
 @media(min-width:1400px){main,.top .in{margin-left:calc((100vw - 1340px)/2)}}
+/* ปุ่มเสียงสังเคราะห์ มีหุ่นยนต์กำกับให้ต่างจากเสียงเจ้าของภาษา */
+.icon-btn.syn,.icon-btn.native{position:relative}.icon-btn.syn::after{content:'🤖';position:absolute;right:1px;bottom:1px;font-size:14px;line-height:1}.icon-btn.native{color:var(--ok,#16794c)}
